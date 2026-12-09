@@ -186,6 +186,7 @@ class MemoryCompilationResult:
             pandas.DataFrame com dados da tabela
 
         Raises:
+            ValueError: Se a compilacao tem erros (nada e exportado)
             ImportError: Se pandas nao estiver instalado
             KeyError: Se tabela nao existir
 
@@ -193,16 +194,16 @@ class MemoryCompilationResult:
             >>> df = result.to_dataframe("items")
             >>> df.head()
         """
-        try:
-            import pandas as pd
-        except ImportError:
-            raise ImportError("pandas not found. Install it with: pip install pandas")
-
+        # Erro de compilacao primeiro: e o problema real, com ou sem pandas instalado.
         if not self._exportable():
             raise ValueError(
                 "The compilation has errors (success=False): nothing is exported. "
                 "See get_diagnostics()."
             )
+        try:
+            import pandas as pd
+        except ImportError:
+            raise ImportError("pandas not found. Install it with: pip install pandas")
         tables = self.to_csv_tables()
         if table_name not in tables:
             available = ", ".join(tables.keys())
