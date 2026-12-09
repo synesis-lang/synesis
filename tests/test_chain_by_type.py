@@ -8,11 +8,17 @@ GLOBAL: com dois CHAIN de configurações diferentes, a cadeia simples seria lid
 como qualificada.
 """
 
+import re
+
 import synesis
 from tests.conftest import BIBLIOGRAPHY_BASIC, PROJECT_CONTENT
 
 
 def _template(campos: str) -> str:
+    # Só as cadeias que o teste define: listar campo sem FIELD é erro de template (o disco
+    # sempre recusou; a memória passou a recusar também).
+    nomes = re.findall(r"FIELD (\w+) TYPE CHAIN", campos)
+    opcionais = "".join(f"    OPTIONAL {n}\n" for n in nomes)
     return f"""\
 TEMPLATE t
 
@@ -22,10 +28,7 @@ END SOURCE FIELDS
 
 ITEM FIELDS
     REQUIRED citation
-    OPTIONAL chain
-    OPTIONAL relacoes
-    OPTIONAL ligacoes
-END ITEM FIELDS
+{opcionais}END ITEM FIELDS
 
 FIELD summary TYPE TEXT
     SCOPE SOURCE

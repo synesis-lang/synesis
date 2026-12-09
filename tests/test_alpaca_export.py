@@ -13,6 +13,14 @@ from pathlib import Path
 import pytest
 
 import synesis
+
+
+def _without_theme(ontology: str) -> str:
+    """ONTOLOGY_VALID sem `theme`: estes templates só declaram `definition` na ontologia.
+
+    Antes a compilação tinha erro (campo desconhecido) e a exportação em memória o ignorava.
+    """
+    return "".join(line for line in ontology.splitlines(keepends=True) if not line.strip().startswith("theme:"))
 from synesis.exporters.alpaca_export import (
     _format_citation,
     _is_sentinel_value,
@@ -141,7 +149,7 @@ def result_bundle():
         project_content=PROJECT_CONTENT,
         template_content=TEMPLATE_WITH_BUNDLE,
         annotation_contents={"annotations.syn": ANNOTATIONS_WITH_BUNDLE},
-        ontology_contents={"ontology.syno": ONTOLOGY_VALID},
+        ontology_contents={"ontology.syno": _without_theme(ONTOLOGY_VALID)},
         bibliography_content=BIBLIOGRAPHY_BASIC,
     )
 
@@ -152,7 +160,7 @@ def result_chain_bundle():
         project_content=PROJECT_CONTENT,
         template_content=TEMPLATE_CHAIN_BUNDLE,
         annotation_contents={"annotations.syn": ANNOTATIONS_WITH_CHAIN},
-        ontology_contents={"ontology.syno": ONTOLOGY_VALID},
+        ontology_contents={"ontology.syno": _without_theme(ONTOLOGY_VALID)},
         bibliography_content=BIBLIOGRAPHY_BASIC,
     )
 
@@ -173,7 +181,7 @@ ITEM @smith2024
 END ITEM
 """
         },
-        ontology_contents={"ontology.syno": ontology_valid},
+        ontology_contents={"ontology.syno": _without_theme(ontology_valid)},
         bibliography_content=bibliography_basic,
     )
 

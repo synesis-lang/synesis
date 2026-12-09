@@ -45,6 +45,7 @@ from synesis.ast.nodes import (
 from synesis.ast.results import (
     DuplicateKeyAcrossFiles,
     MalformedBibliographyEntry,
+    UnreadableIncludedFile,
     ValidationResult,
 )
 from synesis.parser.bib_loader import (
@@ -54,7 +55,7 @@ from synesis.parser.bib_loader import (
     merge_bibliographies,
 )
 from synesis.parser.lexer import SynesisSyntaxError, is_blank_source, parse_string
-from synesis.parser.template_loader import load_template_from_string
+from synesis.parser.template_loader import load_template_from_string, validate_template
 from synesis.parser.transformer import SynesisTransformer
 from synesis.semantic.linker import LinkedProject, Linker
 from synesis.semantic.validator import SemanticValidator
@@ -82,7 +83,10 @@ class MemoryCompilationResult:
 
     Attributes:
         success: True se compilacao sem erros
-        linked_project: Projeto vinculado (None se erros)
+        linked_project: Projeto vinculado. Fica disponivel mesmo com erros, para
+            ferramentas de edicao (LSP: navegacao, completamento); as exportacoes
+            (`to_*`) so produzem dados quando `success` e verdadeiro, como a
+            compilacao em disco.
         validation_result: Erros, warnings e info
         template: Template carregado
         bibliography: Bibliografia carregada
@@ -107,6 +111,10 @@ class MemoryCompilationResult:
     def has_errors(self) -> bool:
         """Retorna True se houver erros de validacao."""
         return self.validation_result.has_errors()
+
+    def _exportable(self) -> bool:
+        """Exporta so compilacao sem erros (igual a interface em disco: `to_json`, `to_csv`...)."""
+        return self.linked_project is not None and not self.has_errors()
 
     def has_warnings(self) -> bool:
         """Retorna True se houver warnings de validacao."""
@@ -134,7 +142,7 @@ class MemoryCompilationResult:
             >>> data = result.to_json_dict()
             >>> print(json.dumps(data, indent=2))
         """
-        if not self.linked_project:
+        if self.linked_project is None or self.has_errors():  # so compilacao sem erros
             return {}
         from synesis.exporters.json_export import build_json_payload
 
@@ -157,7 +165,7 @@ class MemoryCompilationResult:
             >>> for row in rows:
             ...     print(row["bibref"])
         """
-        if not self.linked_project:
+        if self.linked_project is None or self.has_errors():  # so compilacao sem erros
             return {}
         from synesis.exporters.csv_export import build_csv_tables
 
@@ -190,6 +198,11 @@ class MemoryCompilationResult:
         except ImportError:
             raise ImportError("pandas not found. Install it with: pip install pandas")
 
+        if not self._exportable():
+            raise ValueError(
+                "The compilation has errors (success=False): nothing is exported. "
+                "See get_diagnostics()."
+            )
         tables = self.to_csv_tables()
         if table_name not in tables:
             available = ", ".join(tables.keys())
@@ -209,7 +222,7 @@ class MemoryCompilationResult:
             >>> pairs = result.to_alpaca_pairs()
             >>> print(len(pairs))
         """
-        if not self.linked_project:
+        if self.linked_project is None or self.has_errors():  # so compilacao sem erros
             return []
         from synesis.exporters.alpaca_export import build_alpaca_pairs
 
@@ -227,7 +240,7 @@ class MemoryCompilationResult:
             >>> files = result.to_okf_files()
             >>> print(files["index.md"])
         """
-        if not self.linked_project or not self.template:
+        if self.linked_project is None or self.has_errors() or not self.template:
             return {}
         from synesis.exporters.okf_export import build_okf_bundle
 
@@ -294,6 +307,8 @@ def load(
         bibliography_contents: Dict[filename, content] para varios arquivos .bib,
             unidos na ordem do dict. Chave repetida entre arquivos e E089 (vale a
             primeira). Nao pode ser usado junto com `bibliography_content`.
+            Um dict vazio significa "bibliografia declarada, sem entradas": os
+            bibrefs continuam validados (E001), como no disco; None desliga.
         dataset_index: Registros TOML ja carregados/indexados por chave
             (ON DATASET). Pre-carregado pelo chamador (dataset_loader) para
             manter load() sem I/O de disco, espelhando bibliography_content.
@@ -362,7 +377,10 @@ def load(
         bib_parts = {"<bibliography>": bibliography_content}
     bib_parts = {name: text for name, text in bib_parts.items() if text}
 
-    bibliography: Optional[Dict[str, BibEntry]] = None
+    # Tres estados, como no disco (load_bibliography): None = projeto sem bibliografia
+    # (bibref nao e validado); {} = declarada mas vazia/ilegivel (bibref ainda e validado).
+    # Um dict em `bibliography_contents`, mesmo vazio, conta como declarada.
+    bibliography: Optional[Dict[str, BibEntry]] = {} if bibliography_contents is not None else None
     duplicates: List[DuplicateBibKey] = []
     if bib_parts:
         bibliography, duplicates = merge_bibliographies(bib_parts.items())
@@ -389,6 +407,11 @@ def load(
     # 6. Validacao semantica
     ontology_index = {o.concept: o for o in ontologies}
     validation_result = ValidationResult()
+
+    # Validacao estrutural do template (erros 6, 18, 39-60, 69): a mesma da compilacao em
+    # disco. Antes so o disco a fazia, e um template recusado la (ex.: campo duplicado, E069)
+    # passava aqui: o coder validava contra um contrato mais frouxo que o do compilador.
+    _merge_validation(validation_result, validate_template(template))
 
     # Erro 72: entradas BibTeX malformadas na bibliografia fornecida
     for bib_name, bib_text in bib_parts.items():
@@ -448,7 +471,8 @@ def load(
 
     return MemoryCompilationResult(
         success=success,
-        linked_project=linked_project if success else linked_project,
+        # mantido com erros para ferramentas de edicao; as exportacoes exigem success
+        linked_project=linked_project,
         validation_result=validation_result,
         template=template,
         bibliography=bibliography,
@@ -526,3 +550,185 @@ def _compute_stats(
         stats.chain_count = sum(len(item.chains) for item in items)
         stats.triple_count = len(linked.all_triples)
     return stats
+
+
+# ---------------------------------------------------------------------------
+# Leitura do projeto em disco pelas regras do compilador
+# ---------------------------------------------------------------------------
+
+
+@dataclass
+class IncludedFile:
+    """Um arquivo incluido pelo .synp, como o compilador o expande."""
+
+    include_type: str          # ANNOTATIONS | ONTOLOGY | BIBLIOGRAPHY
+    key: str                   # rotulo unico: relativo ao projeto com "/", absoluto se fora
+    path: Path
+    shared: bool = False       # INCLUDE SHARED ONTOLOGY
+    single: bool = True        # o INCLUDE cita um arquivo (nao pasta nem curinga)
+
+
+@dataclass
+class ProjectFiles:
+    """Conteudo de um projeto em disco, lido pelas regras do compilador, para `load()`.
+
+    Quem compila em memoria a partir de um projeto em disco (synesis-coder, LSP,
+    agentes) deve ler os arquivos por aqui, e nao por conta propria: o .synp e
+    parseado pela gramatica (comentarios ignorados), os INCLUDE sao expandidos como
+    no `synesis compile` e as falhas de inclusao viram os mesmos diagnosticos
+    (E063, E064, E065, E073, E074, E075, E076). As chaves dos dicts sao as do
+    compilador: unicas, mesmo com arquivos homonimos em pastas diferentes.
+    """
+
+    project_path: Path
+    project_content: str
+    template_path: Optional[Path]
+    template_content: Optional[str]
+    includes: List[IncludedFile]
+    annotation_contents: Dict[str, str]
+    ontology_contents: Dict[str, str]
+    bibliography_contents: Optional[Dict[str, str]]  # None: o projeto nao declara .bib
+    validation_result: ValidationResult
+    # Registros de INCLUDE DATASET indexados pela chave do template, como no disco:
+    # None = nao declarado (ou template sem campo ON DATASET); {} = declarado e falhou.
+    dataset_index: Optional[Dict[str, Any]] = None
+
+    def has_errors(self) -> bool:
+        return self.validation_result.has_errors()
+
+    def get_diagnostics(self, *, verbose: bool = True) -> str:
+        return self.validation_result.to_diagnostics(verbose=verbose)
+
+    @property
+    def template_label(self) -> str:
+        return self.template_path.name if self.template_path else "<template>"
+
+    def load(self, *, annotations: bool = True, ontologies: bool = True, **kwargs: Any) -> MemoryCompilationResult:
+        """`load()` sobre estes arquivos, com os erros da leitura somados aos da compilacao.
+
+        `annotations`/`ontologies` = False deixam esses arquivos de fora (o chamador
+        so precisa do template, por exemplo). Demais argumentos vao para `load()`.
+        """
+        if self.template_content is None:
+            return MemoryCompilationResult(
+                success=False, linked_project=None,
+                validation_result=_copy_validation(self.validation_result),
+            )
+        result = load(
+            project_content=self.project_content,
+            template_content=self.template_content,
+            annotation_contents=(self.annotation_contents or None) if annotations else None,
+            ontology_contents=(self.ontology_contents or None) if ontologies else None,
+            bibliography_contents=self.bibliography_contents,
+            project_filename=self.project_path.name,
+            template_filename=self.template_label,
+            **{"dataset_index": self.dataset_index, **kwargs},
+        )
+        merged = _copy_validation(self.validation_result)
+        _merge_validation(merged, result.validation_result)
+        result.validation_result = merged
+        result.success = not merged.has_errors()
+        return result
+
+
+def _copy_validation(base: ValidationResult) -> ValidationResult:
+    out = ValidationResult()
+    _merge_validation(out, base)
+    return out
+
+
+def read_project(project_path: Path | str) -> ProjectFiles:
+    """Le um projeto em disco pelas regras do compilador (ver `ProjectFiles`).
+
+    Nao compila: devolve os textos e os diagnosticos de leitura. Para compilar em
+    memoria com exatamente esses arquivos, use `read_project(p).load()`.
+
+    Raises:
+        FileNotFoundError: o .synp nao existe.
+        SynesisSyntaxError: erro de sintaxe no .synp (como no `synesis compile`).
+        ValueError: o .synp nao tem bloco PROJECT.
+    """
+    from synesis.compiler import SynesisCompiler
+    from synesis.parser.lexer import read_source_file
+    from synesis.parser.paths import normalize_include_path, resolve_include
+
+    path = Path(project_path)
+    if not path.exists():
+        raise FileNotFoundError(f"Project not found: {path}")
+    compiler = SynesisCompiler(path)
+    project_content = read_source_file(path)
+    project, result = compiler.parse_project()
+    _merge_validation(result, compiler.validate_project_structure(project))
+    _merge_validation(result, compiler._check_bibliography_file(project))
+
+    # Template: mesmos erros da compilacao (E064, E075); o texto vem do caminho resolvido.
+    template_node, template_result = compiler._safe_load_template(project)
+    _merge_validation(result, template_result)
+    # INCLUDE DATASET: mesmo carregamento do disco (E075, E076, E089); so com template.
+    dataset_index: Optional[Dict[str, Any]] = None
+    if template_node is not None:
+        dataset_index, dataset_result = compiler.load_dataset_index(project, template_node)
+        _merge_validation(result, dataset_result)
+    template_path: Optional[Path] = None
+    template_content: Optional[str] = None
+    raw_template = normalize_include_path(str(project.template_path)) if project.template_path else ""
+    if raw_template:
+        resolution = resolve_include(compiler.project_dir, raw_template)
+        if resolution.ok:
+            try:
+                template_content = read_source_file(resolution.path)
+                template_path = resolution.path
+            except (OSError, UnicodeDecodeError):
+                template_content = None
+
+    includes: List[IncludedFile] = []
+    contents: Dict[str, Dict[str, str]] = {"ANNOTATIONS": {}, "ONTOLOGY": {}, "BIBLIOGRAPHY": {}}
+    for include_type in ("ANNOTATIONS", "ONTOLOGY"):
+        _paths, include_result = compiler._collect_include_paths(project, include_type)
+        _merge_validation(result, include_result)
+    seen: set = set()
+    for include_type in ("BIBLIOGRAPHY", "ANNOTATIONS", "ONTOLOGY"):
+        for include, expansion in compiler._expand_includes(project, include_type):
+            shared = bool(include.shared) and include_type == "ONTOLOGY"
+            for file_path in expansion.files:
+                if (include_type, file_path) in seen:
+                    continue
+                seen.add((include_type, file_path))
+                key = compiler._file_label(file_path)
+                includes.append(IncludedFile(include_type, key, file_path, shared,
+                                             getattr(expansion, "kind", "file") == "file"))
+                try:
+                    contents[include_type][key] = read_source_file(file_path)
+                except (OSError, UnicodeDecodeError) as exc:
+                    # .bib ilegivel: E076 como no disco (_check_bibliography_format), que
+                    # aponta o proprio arquivo; os demais apontam a linha do INCLUDE.
+                    location = (SourceLocation(file_path, 1, 1) if include_type == "BIBLIOGRAPHY"
+                                else include.location)
+                    result.add(UnreadableIncludedFile(
+                        location=location, filename=key, reason=str(exc),
+                    ))
+    # Os .toml de DATASET entram na lista de arquivos do projeto; o conteudo ja foi
+    # carregado e validado acima, por load_dataset_index.
+    for include, expansion in compiler._expand_includes(project, "DATASET"):
+        for file_path in expansion.files:
+            if ("DATASET", file_path) in seen:
+                continue
+            seen.add(("DATASET", file_path))
+            includes.append(IncludedFile("DATASET", compiler._file_label(file_path), file_path,
+                                         False, getattr(expansion, "kind", "file") == "file"))
+
+    return ProjectFiles(
+        project_path=path,
+        project_content=project_content,
+        template_path=template_path,
+        template_content=template_content,
+        includes=includes,
+        annotation_contents=contents["ANNOTATIONS"],
+        ontology_contents=contents["ONTOLOGY"],
+        bibliography_contents=(contents["BIBLIOGRAPHY"]
+                               if any(i.include_type.upper() == "BIBLIOGRAPHY" for i in project.includes)
+                               else None),
+        validation_result=result,
+        dataset_index=dataset_index,
+    )
+

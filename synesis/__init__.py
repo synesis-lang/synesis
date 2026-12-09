@@ -41,9 +41,12 @@ def _read_version_from_pyproject() -> str:
 # API em memoria (NOVO)
 from synesis.api import (
     CompilationStats,
+    IncludedFile,
     MemoryCompilationResult,
+    ProjectFiles,
     compile_string,
     load,
+    read_project,
 )
 
 # AST Nodes
@@ -89,6 +92,9 @@ except PackageNotFoundError:
 __all__ = [
     # API em memoria
     "load",
+    "read_project",
+    "ProjectFiles",
+    "IncludedFile",
     "compile_string",
     "MemoryCompilationResult",
     "CompilationStats",

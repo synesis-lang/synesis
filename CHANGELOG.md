@@ -8,6 +8,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-09
+
+### Added
+- `synesis.read_project(path)` → `ProjectFiles`: reads a project from disk with the
+  compiler's own rules (INCLUDE resolution, commented lines ignored, files with the
+  same name in different folders kept apart, missing or unreadable INCLUDE reported as
+  error). `ProjectFiles.load()` calls `synesis.load()` and merges the reading errors.
+  It also loads `INCLUDE DATASET` (`ProjectFiles.dataset_index`, same errors as on disk)
+  and reports an unreadable `.bib` as `UnreadableIncludedFile` (E076).
+  Lets in-memory consumers (synesis-coder) load a project exactly as `synesis compile`.
+
+### Changed
+- `synesis.load()` now runs `validate_template`, as the disk compiler already did:
+  template errors (e.g. E069) make `success=False` in memory too.
+- In-memory exports (`to_json_dict`, `to_csv_tables`, `to_dataframe(s)`,
+  `to_alpaca_pairs`, `to_okf_files`) require a compilation without errors: they return
+  an empty result (and `to_dataframe` raises `ValueError`) when `success=False`.
+  `linked_project` is still kept for the LSP.
+- `load(bibliography_contents={})`: an empty dict now means "bibliography declared, no
+  entries" and bibrefs are still checked (E001), as on disk; `None` still disables the check.
+- `--diagnostics-json` keeps the path of files outside the project folder relative
+  (`../shared/o.syno`) instead of reducing it to the file name.
+
+### Fixed
+- Test fixtures that compiled only because `load()` skipped template validation.
+- `rdflib` added to the `dev` extra, so the SKOS tests no longer skip silently.
+
 ## [0.16.0] - 2026-11-23
 
 ### Added — EXPORT ALPACA com composição declarada (`MAP <campos> TO INSTRUCTION/INPUT/OUTPUT`)
@@ -2068,6 +2095,7 @@ ou troque o tipo para `ORDERED` se a ordem for intencional.
 [0.4.3]: https://github.com/synesis-lang/synesis/releases/tag/v0.4.3
 [0.4.2]: https://github.com/synesis-lang/synesis/releases/tag/v0.4.2
 [0.4.1]: https://github.com/synesis-lang/synesis/releases/tag/v0.4.1
+[0.17.0]: https://github.com/synesis-lang/synesis/releases/tag/v0.17.0
 [0.4.0]: https://github.com/synesis-lang/synesis/releases/tag/v0.4.0
 [0.3.0]: https://github.com/synesis-lang/synesis/releases/tag/v0.3.0
 [0.2.2]: https://github.com/synesis-lang/synesis/releases/tag/v0.2.2

@@ -30,6 +30,7 @@ END FIELD
 
 FIELD cadeia TYPE CHAIN
     SCOPE ITEM
+    ARITY >= 2
     RELATIONS
         TIPO_DE: tipo de
         PARTE_DE: parte de
@@ -300,7 +301,7 @@ def test_e126_e127_e128_properties():
 
 def test_e123_ambiguous_relation():
     template = TEMPLATE + (
-        "\nFIELD outra TYPE CHAIN\n    SCOPE ITEM\n    RELATIONS\n        MITIGA: mitiga\n"
+        "\nFIELD outra TYPE CHAIN\n    SCOPE ITEM\n    ARITY >= 2\n    RELATIONS\n        MITIGA: mitiga\n"
         "    END RELATIONS\nEND FIELD\n"
     ).replace("OPTIONAL cadeia", "OPTIONAL cadeia, outra")
     project = (

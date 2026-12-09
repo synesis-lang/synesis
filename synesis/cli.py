@@ -1520,7 +1520,16 @@ class _DiagnosticsReport:
         try:
             return Path(file).resolve().relative_to(self.base).as_posix()
         except (ValueError, OSError):
-            return Path(file).name
+            pass
+        # Fora da pasta do projeto (INCLUDE SHARED ONTOLOGY): caminho relativo com `..`,
+        # ou absoluto se em outro disco. Antes ficava so o nome, e um homonimo dentro do
+        # projeto levava a ferramenta ao arquivo errado.
+        try:
+            import os
+
+            return Path(os.path.relpath(Path(file).resolve(), self.base)).as_posix()
+        except (ValueError, OSError):
+            return Path(file).resolve().as_posix()
 
     def _record(self, err, severity: str) -> dict:
         loc = getattr(err, "location", None)

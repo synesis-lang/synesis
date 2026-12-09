@@ -38,6 +38,7 @@ END FIELD
 
 FIELD cadeia TYPE CHAIN
     SCOPE ITEM
+    ARITY >= 2
     RELATIONS
         USA: usa
         TIPO_DE: tipo de
