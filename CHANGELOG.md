@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Alpaca export with `MAP` of several fields (`synesis export`): text, memo, quotation and chain
+  fields were written as `name:` followed by a line break, so the label stuck to the content
+  wherever lines are joined (`chain:isca → ...`). Every field is now `name: content` on the same
+  line; content of several lines continues on the next lines.
+
 ## [0.17.0] - 2026-12-09
 
 ### Added

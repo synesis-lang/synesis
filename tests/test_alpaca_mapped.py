@@ -205,7 +205,7 @@ def test_bundle_iterates_and_context_repeats(tmp_path):
     assert len(lines) == 2
     assert {line["input"] for line in lines} == {"A isca explora a confianca e visa idosos."}
     assert lines[0]["output"] == (
-        "chain:\nisca → EXPLORA → confianca\nestatuto: Afirmada\njustificativa:\nO texto afirma."
+        "chain: isca → EXPLORA → confianca\nestatuto: Afirmada\njustificativa: O texto afirma."
     )
     assert "estatuto: Hipotetica" in lines[1]["output"]
     assert card["counts"]["items_without_bundle"] == 2
@@ -224,7 +224,7 @@ def test_repeated_context_enters_whole_without_multiplying(tmp_path):
     ))
     lines, _ = _run(result, block, tmp_path)
     assert len(lines) == 2
-    assert lines[0]["input"].endswith("observacao:\nprimeira nota\nsegunda nota")
+    assert lines[0]["input"].endswith("observacao: primeira nota\nsegunda nota")
 
 
 # --- 3. dois bundles -------------------------------------------------------------
