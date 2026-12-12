@@ -1,0 +1,32 @@
+<!doctype html><meta charset="utf-8">
+<style>
+@font-face{font-family:Archivo;src:url(archivo-wdth-latin.woff2) format("woff2");font-weight:100 900;font-stretch:62% 125%}
+@font-face{font-family:JBM;src:url(jetbrains-mono-latin.woff2) format("woff2")}
+html,body{margin:0}
+.b{width:1280px;height:640px;background:#EE3B24;color:#0B0B0C;position:relative;overflow:hidden;font-family:Archivo,sans-serif;box-sizing:border-box}
+.grid{position:absolute;inset:0;display:grid;grid-template-columns:repeat(12,1fr);padding:0 56px;column-gap:24px}
+.grid i{border-left:1px solid rgba(11,11,12,.18)}
+.grid i:last-child{border-right:1px solid rgba(11,11,12,.18)}
+.rule{position:absolute;left:56px;right:56px;height:2px;background:#0B0B0C}
+.row{position:absolute;left:56px;right:56px;top:74px;height:366px;display:grid;grid-template-columns:3fr 6fr 3fr;column-gap:24px;align-items:center}
+.col{font-weight:600;font-variation-settings:'wdth' 100;font-size:27px;line-height:1.55}
+.col.r{text-align:right}
+.lab{white-space:nowrap;font-family:JBM,monospace;font-size:15px;letter-spacing:.02em;font-weight:400;margin-bottom:10px;opacity:.85}
+.core{text-align:center}
+.core h1{margin:0;font-weight:900;font-variation-settings:'wdth' 125;font-size:124px;letter-spacing:-.02em;line-height:1}
+.core p{margin:14px 0 0;font-family:JBM,monospace;font-size:17px}
+.foot{position:absolute;left:56px;right:56px;bottom:52px;display:flex;justify-content:space-between;align-items:flex-end}
+.foot h2{margin:0;font-weight:800;font-variation-settings:'wdth' 125;font-size:52px;letter-spacing:-.015em;line-height:.98}
+.foot .u{font-family:JBM,monospace;font-size:20px;background:#0B0B0C;color:#F6F6F3;padding:12px 18px}
+</style>
+<div class="b">
+ <div class="grid"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+ <div class="rule" style="top:72px"></div>
+ <div class="row">
+  <div class="col"><div class="lab">knowledge sources</div>interviews<br>documents<br>articles<br>records</div>
+  <div class="core"><h1>SYNESIS</h1><p>represent · validate · integrate</p></div>
+  <div class="col r"><div class="lab">target systems</div>graphs<br>ontologies<br>AI agents<br>data</div>
+ </div>
+ <div class="rule" style="top:440px"></div>
+ <div class="foot"><h2>Connect knowledge<br>and computation.</h2><div class="u">synesis-lang.org</div></div>
+</div>
