@@ -8,6 +8,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.1] - 2026-12-11
+
+### Changed
+- README, package description, keywords and `CITATION.cff` present Synesis as an open declarative
+  language for knowledge produced by people or by AI (synesis-lang.org positioning). The README no
+  longer lists REFI-QDA and DOCX, which the compiler does not export, nor the nonexistent
+  `compile --output` option.
+
 ### Fixed
 - Alpaca export with `MAP` of several fields (`synesis export`): text, memo, quotation and chain
   fields were written as `name:` followed by a line break, so the label stuck to the content
@@ -2101,6 +2109,7 @@ ou troque o tipo para `ORDERED` se a ordem for intencional.
 [0.4.3]: https://github.com/synesis-lang/synesis/releases/tag/v0.4.3
 [0.4.2]: https://github.com/synesis-lang/synesis/releases/tag/v0.4.2
 [0.4.1]: https://github.com/synesis-lang/synesis/releases/tag/v0.4.1
+[0.17.1]: https://github.com/synesis-lang/synesis/releases/tag/v0.17.1
 [0.17.0]: https://github.com/synesis-lang/synesis/releases/tag/v0.17.0
 [0.4.0]: https://github.com/synesis-lang/synesis/releases/tag/v0.4.0
 [0.3.0]: https://github.com/synesis-lang/synesis/releases/tag/v0.3.0

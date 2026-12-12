@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "synesis"
-version = "0.17.0"
+version = "0.17.1"
 description = "A declarative language and compiler for knowledge produced by people or by AI: validated, traceable structures for graphs, vocabularies, datasets and AI agents"
 readme = "README.md"
 requires-python = ">=3.10"
