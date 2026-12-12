@@ -1,81 +1,241 @@
 # Synesis
 
-**The confluence of evidence into auditable knowledge.**
+![Synesis: connect knowledge and computation. Knowledge sources (interviews, documents, articles, records) pass through Synesis (represent, validate, integrate) to target systems (graphs, ontologies, AI agents, data).](https://raw.githubusercontent.com/synesis-lang/synesis/main/.github/assets/synesis-banner.png)
 
-A Domain-Specific Language and toolchain for transforming qualitative research annotations into structured, validated, and fully traceable knowledge artifacts.
+Synesis is an open declarative language for knowledge produced by people or by AI. You declare
+your project's rules: fields, relations, constraints and the guidelines of your method. The
+compiler checks every representation against them and produces traceable structures for analysis,
+graphs and AI applications.
 
 [![PyPI version](https://img.shields.io/pypi/v/synesis)](https://pypi.org/project/synesis/)
 [![Python 3.10+](https://img.shields.io/pypi/pyversions/synesis)](https://pypi.org/project/synesis/)
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3%20%2B%20exception-blue.svg)](https://github.com/synesis-lang/synesis/blob/main/LICENSE)
 
-> **Copyright (c) 2011–2026 Christian Maciel de Britto**
->
-> [`https://synesis-lang.org`](https://synesis-lang.org) · [`ORCID`](https://orcid.org/0000-0003-1431-3924)
+[Website](https://synesis-lang.org) · [Documentation](https://synesis-lang.org/en/) ·
+[Get started](https://synesis-lang.org/en/tutorials/getting-started.html) ·
+[Install the assistant](https://github.com/synesis-lang/synesis-skill)
+
+Synesis sits between natural-language knowledge and the systems that compute with it. AI
+interprets; Synesis structures and validates; the result stays traceable to its source and
+independent of the model, the database or the platform that produced or stores it.
 
 ---
 
-## What is Synesis?
+## Applied in research projects at three universities
 
-Qualitative research — literature reviews, grounded theory, case studies, systematic reviews — generates enormous interpretive work that is typically scattered across unstructured notes, spreadsheets, or proprietary software locked to a single vendor.
+Public dashboards built on Synesis knowledge bases. Every statement traces back to its source.
 
-Synesis is a **semantic compiler for analytical thinking**: you write your interpretations in plain-text files with a clean declarative syntax, and the toolchain validates, structures, and exports them as canonical knowledge artifacts. Every concept is traceable to its source file, line, and column. No silent errors. No orphaned codes. No ambiguous relations.
-
-The name comes from the Greek *σύνεσις* — the convergence of evidence fragments into an intelligible whole. In its biblical sense (Colossians 1:9, *synesei pneumatikei*), it denotes a form of understanding that connects rather than merely accumulates.
-
-**The core differentiator:** validation happens at **compile time**, not at retrieval or graph construction. If a code does not exist in the declared ontology, the compiler rejects the annotation at the source — before any output is produced. This is the architectural distinction that separates Synesis from all known CAQDAS alternatives and RAG pipeline tooling.
-
----
-
-## The Ecosystem
-
-```
-📚 Zotero                    🤖 synesis-coder
-   PDF annotations    ──►       AI-assisted annotation
-   (zotero-synesis-export)       generates full .syn files
-         │                              │
-         ▼                              ▼
-    📄 .syn / .synt / .syno / .synp  (Synesis source files)
-         │
-         ▼
-    ⚙️  Synesis Compiler  (this package)
-    LALR(1) parser · AST validator · multi-artifact exporter
-         │
-    ┌────┴──────────────────────────────────┐
-    ▼                                       ▼
-🐍 Python API                          📊 Structured outputs
-   synesis.load()                         JSON · CSV · Excel
-   to_dataframe()                         REFI-QDA · DOCX · Alpaca JSONL
-         │                                       │
-         ▼                                       ▼
-📓 Jupyter Notebooks               🕸️  Neo4j / Memgraph
-   data science · visualization        graph queries via MCP
-         │
-    🧠 synesis-lsp  ──►  🖥️  Synesis Explorer (VS Code)
-       Language Server      real-time diagnostics · graph viewer
-```
-
-| Repository | Language | Role |
+| Project | Institution | Domain |
 |---|---|---|
-| **synesis** ← this | Python | Compiler, parser, validator, exporters, Python API |
-| synesis-lsp | Python | Language Server — diagnostics, hover, completion, semantic tokens |
-| synesis-explorer | JS/TS | VS Code extension — tree views, graph viewer, themes |
-| zotero-synesis-export | JavaScript | Zotero 7 plugin — exports PDF highlights as plain `.syn` |
-| synesis-graph | Python | Import compiled knowledge into Neo4j / Memgraph |
-| synesis-coder | Python | AI-assisted annotation — generates fully coded `.syn` files |
+| [Face85](https://face85-web.srv1940185.hstgr.cloud) | Universidade Federal de Minas Gerais (UFMG) | Knowledge base of the Face85 project, at FACE/UFMG |
+| [Digital fraud](https://onto-dash.daurora.inf.ufg.br/) | Universidade Federal de Goiás (UFG) | Literature on phishing and digital fraud, organized into concepts and relations |
+| [Social Acceptance](https://social-acceptance.srv1940185.hstgr.cloud) | Universidade de São Paulo (USP) | Social acceptance of energy-transition technologies, with empirical evidence |
+
+More example projects (education, sociology, theology) in
+[case-studies](https://github.com/synesis-lang/case-studies).
 
 ---
 
-## Installation
+## Why Synesis?
+
+Scientific articles, legislation, technical documents and historical records form a vast
+heritage, almost all of it in natural language. AI has expanded our ability to access, interpret
+and produce it. But an interpretation is not, by itself, persistent, standardized or verifiable.
+
+What remains open is preserving the link to the sources, making conceptual structures explicit,
+establishing semantic relations and integrating knowledge produced in different contexts.
+Retrieving information is not enough: it must be structured so that it can be examined,
+reviewed, shared and reused.
+
+Instead of tying knowledge to a platform, Synesis represents it in plain-text files: an
+independent, declarative and configurable structure that people, models and programs can all read.
+
+1. **Define the structure.** Categories, relation types, fields, constraints and guidelines. Each
+   domain defines its own representation model.
+2. **Structure the knowledge.** Turn content into explicit representations, preserving sources
+   and contexts. Experts, AI models, or both.
+3. **Compile and validate.** The compiler checks structural conformity, referential integrity
+   and the project's constraints before failures spread.
+4. **Integrate and explore.** Graphs, ontologies, AI agents, analytical environments. One
+   knowledge base, many ways to explore it.
+
+---
+
+## From excerpt to traceable output
+
+An excerpt from a (fictional) interview, annotated in `annotations.syn`:
+
+```synesis
+SOURCE @interview_john2026
+END SOURCE
+
+ITEM @interview_john2026
+    quote: "The upfront cost is prohibitive for our scale of operation"
+    memo: The interviewee presents an economic barrier to AI adoption
+    code: cost, ai_adoption
+    chain: cost -> INHIBITS -> ai_adoption
+END ITEM
+```
+
+The compiler checks that `@interview_john2026` exists in the bibliography, that `cost` and
+`ai_adoption` exist in the ontology and that `INHIBITS` is a declared relation. Then every
+output keeps the trail back to the source (an excerpt of the compiled JSON):
+
+```json
+{ "from": "cost",
+  "relation": "INHIBITS",
+  "to": "ai_adoption",
+  "source_item": "interview_john2026_item0001",
+  "location": { "file": "annotations.syn", "line": 8, "column": 5 } }
+```
+
+The same project becomes an Excel workbook, a SKOS vocabulary, a graph or a fine-tuning dataset,
+each row or edge carrying the same trail. The example comes from the
+[getting-started tutorial](https://synesis-lang.org/en/tutorials/getting-started.html).
+
+---
+
+## Quick start
+
+**With the assistant.** Say what you want to study, in your own language: the assistant installs
+the tools, builds the template with you, codes the sources, checks that every excerpt exists in
+its source and opens the project in reading pages. It runs in
+[OpenCode Desktop](https://synesis-lang.org/en/tutorials/synesis_opencode.html) (any model,
+local included) or in [Claude](https://synesis-lang.org/en/tutorials/synesis_claude_desktop.html).
+See [synesis-skill](https://github.com/synesis-lang/synesis-skill).
+
+**By hand.**
 
 ```bash
 pip install synesis
+synesis init                                   # a small example project that compiles
+synesis compile project.synp --json out.json --xls out.xlsx
 ```
 
-Requires Python 3.10+.
+Requires Python 3.10+. A complete minimal project is shown [below](#a-complete-example), and the
+[getting-started tutorial](https://synesis-lang.org/en/tutorials/getting-started.html) walks
+through one.
 
 ---
 
-## A Complete Example
+## Agents don't just query. They run the pipeline.
+
+**Probabilistic interpretation. Deterministic validation.** The compiler, the coder and the
+assistant are designed to be driven by AI agents with fine-grained control: each module declares
+what it accepts, what it returns and when it fails, in formats a machine reads without guessing.
+The agent interprets and proposes; conformity is decided by the project's rules.
+
+| | |
+|---|---|
+| **MCP** | Agents run batch extractions through `synesis-coder mcp`, with a spending cap you set; `synesis-graph` serves the graph to MCP clients. |
+| **JSON schemas** | The coder's outputs and errors have published schemas (`synesis-coder schema`). |
+| **Structured diagnostics** | `synesis compile --diagnostics-json` writes errors and warnings with a code, a location and, when there is one, a suggested fix: ready for automated correction loops. |
+| **Agent collaboration** | An agent can answer in place of the model, through a file queue. |
+| **The assistant** | [synesis-skill](https://github.com/synesis-lang/synesis-skill) guides a project step by step and organizes human review. |
+
+A researcher does not need to write Synesis by hand: they can work on the method, the
+structures and the review of interpretations, while the language remains the shared, checkable
+record between people, agents and programs.
+
+---
+
+## The method lives in the template, not in the language
+
+Synesis does not impose a theory, a methodology or an ontology. Each project declares in its
+template (`.synt`) the fields, relations, constraints and interpretation guidelines its method
+requires. The core stays the same; what you declare changes.
+
+Templates combine structure, constraints and interpretive guidelines (`GUIDELINES`, read by human
+annotators and by AI models alike). It is this combination, validated by a compiler, that sets
+Synesis apart from stand-alone prompts, JSON schemas or ontologies used in isolation, and it
+coexists with them. Classic qualitative analysis, from sources to coding, relations and ontology,
+works end to end today; Grounded Theory and other traditions are practiced by declaring their
+fields, relations and guidelines.
+
+---
+
+## One representation, many outputs
+
+One compilation produces the artifacts you ask for. A project with errors writes nothing
+(unless you force it), so no output is built on a broken representation.
+
+| Output | For |
+|---|---|
+| JSON | applications and agents |
+| CSV, Excel | analysis; every row carries its source file and line |
+| Alpaca and enriched Alpaca (JSONL) | fine-tuning language models |
+| SKOS (Turtle) | controlled vocabularies and knowledge organization systems |
+| OKF | a folder of Markdown files an agent reads by browsing (experimental) |
+| Graph databases | Neo4j and ArcadeDB, through [synesis-graph](https://github.com/synesis-lang/synesis-graph) |
+| Python | `pandas` DataFrames and dictionaries, in memory |
+
+---
+
+## Language and compiler
+
+### Five file types separate sources, rules and knowledge
+
+| Extension | Holds |
+|---|---|
+| `.bib` | Sources: the documentary origins (standard BibTeX) |
+| `.synt` | Template: fields, relations, constraints and the method's guidelines |
+| `.syn` | Representations: evidence, interpretations and relations |
+| `.syno` | Ontologies: concepts and their properties |
+| `.synp` | Project: coordinates the components of a knowledge base |
+
+### What the compiler checks
+
+- **Sources.** Every annotation points to a BibTeX reference; each `@key` is checked against the bibliography.
+- **Templates.** Field types (`QUOTATION`, `MEMO`, `CODE`, `CHAIN`, `TEXT`, `SCALE`, `TOPIC`...), rules
+  (`REQUIRED`, `OPTIONAL`, `FORBIDDEN`) and constraints (`ARITY`, `BUNDLE`, `VALUES`). The template is
+  the contract between the researcher and the compiler.
+- **Ontologies.** Every code must exist in the declared ontology: typos and orphaned concepts are
+  caught at the source, before any output exists.
+- **Chains.** Relations such as `Trust -> ENABLES -> Acceptance`, checked against the declared
+  `RELATIONS` and `ARITY`.
+- **GUIDELINES.** Instructions embedded in each field, read by human annotators and AI models,
+  never parsed as data.
+
+### CLI
+
+```bash
+synesis init                                  # minimal project in the current folder
+synesis compile project.synp --json out.json --csv out_csv/ --xls out.xlsx --alpaca dataset.jsonl
+synesis compile project.synp --diagnostics-json diagnostics.json   # machine-readable diagnostics
+synesis export project.synp                   # runs the EXPORT blocks declared in the project (SKOS, ...)
+synesis check annotations.syn                 # one file: syntax and integrity
+synesis validate-template template.synt       # the template's structure and consistency
+synesis help-field CHAIN                      # what a field type accepts, requires or forbids
+synesis --credits                             # intellectual genealogy
+```
+
+### Python API
+
+Compile in memory, without touching the disk:
+
+```python
+import synesis
+
+result = synesis.load(
+    project_content      = open("project.synp").read(),
+    template_content     = open("template.synt").read(),
+    annotation_contents  = {"annotations.syn": open("annotations.syn").read()},
+    ontology_contents    = {"ontology.syno": open("ontology.syno").read()},
+    bibliography_content = open("references.bib").read(),
+)
+
+if result.success:
+    items  = result.to_dataframe("items")    # also: sources, ontologies, codes, chains
+    data   = result.to_json_dict()
+else:
+    for diagnostic in result.get_diagnostics():
+        print(diagnostic)
+```
+
+### A complete example
+
+<details>
+<summary>Template, annotations, ontology, bibliography and project of a minimal study</summary>
 
 ### `references.bib`
 ```bibtex
@@ -208,146 +368,34 @@ END PROJECT
 
 The same key in two `.bib` files is an error (`SYNESIS_E089`).
 
----
-
-## CLI
-
-```bash
-# Compile a project and generate all output artifacts
-synesis compile project.synp --output results/
-
-# Validate syntax and integrity without generating output
-synesis check annotations.syn
-
-# Validate template structure and consistency
-synesis validate-template template.synt
-
-# Show version and authorship
-synesis --version
-
-# Show full intellectual genealogy
-synesis --credits
-```
+</details>
 
 ---
 
-## Python API
+## Formal conformity is not epistemic validity
 
-Compile entirely in-memory — no file I/O required:
+A correctly compiled Synesis project may still contain a mistaken interpretation of its sources.
+The compiler decides whether a representation follows the declared rules; it cannot decide, by
+that alone, whether the interpretation is right. What Synesis offers is making the interpretation
+explicit, structured and auditable, by people and by machines.
 
-```python
-import synesis
-
-result = synesis.load(
-    project_content   = open("project.synp").read(),
-    template_content  = open("template.synt").read(),
-    annotation_contents = {"annotations.syn": open("annotations.syn").read()},
-    ontology_contents   = {"ontology.syno": open("ontology.syno").read()},
-    bibliography_content = open("references.bib").read(),
-)
-
-if result.success:
-    # Export as pandas DataFrames
-    items_df  = result.to_dataframe("items")
-    codes_df  = result.to_dataframe("codes")
-    chains_df = result.to_dataframe("chains")
-
-    # Export as JSON
-    data = result.to_json_dict()
-
-    # Compilation stats
-    print(result.stats)
-    # CompilationStats(source_count=1, item_count=1, ontology_count=2, code_count=2)
-else:
-    for diagnostic in result.get_diagnostics():
-        print(diagnostic)
-```
-
-Available tables: `sources`, `items`, `ontologies`, `codes`, `chains`.
+Synesis does not replace databases, research tools or AI systems. It is an intermediate language
+that eases the integration among them.
 
 ---
 
-## Language Features
+## Ecosystem
 
-**Sources & Items** — Every annotation is traceable to a BibTeX reference. The compiler validates each `@key` against the bibliography at compile time.
-
-**Templates** — Define field schemas with types (`CODE`, `TEXT`, `CHAIN`, `SCALE`, `QUOTATION`, `MEMO`...), validation rules (`REQUIRED`, `OPTIONAL`, `FORBIDDEN`), and constraints (`ARITY`, `BUNDLE`, `VALUES`). The template is the contract between the researcher and the compiler.
-
-**Ontologies** — Controlled vocabularies validated at compile time. Every code must exist in the declared ontology — typos and orphaned concepts are caught immediately, at the source.
-
-**Chains** — Causal or relational links: `Trust -> ENABLES -> Acceptance`. Validated against declared `RELATIONS` and `ARITY` constraints.
-
-**GUIDELINES** — Instructional prose embedded in template field definitions, visible to human annotators and LLM coders, never parsed as code.
-
-**Deterministic multi-artifact emission** — A single compilation pass produces JSON, CSV, Excel, REFI-QDA, DOCX, and Alpaca JSONL simultaneously. All-or-nothing: either every artifact is valid, or nothing is emitted.
-
----
-
-## File Types
-
-| Extension | Purpose |
-|---|---|
-| `.syn` | Annotation files — sources and items |
-| `.synp` | Project file — declares template, bibliography, includes |
-| `.synt` | Template file — field schema and validation rules |
-| `.syno` | Ontology file — controlled vocabulary of codes |
-| `.bib` | BibTeX bibliography (standard format) |
-
----
-
-## Potential Applications
-
-| Domain | How Synesis helps |
-|---|---|
-| Systematic literature reviews | Annotate hundreds of papers with a shared template; export clean datasets for meta-analysis |
-| Grounded Theory / Thematic Analysis | Build and validate code systems with ontological constraints; trace every code to its source |
-| Mixed-methods research | Bridge qualitative interpretation with quantitative formats for R or Python workflows |
-| Knowledge graphs | Compile research findings into Neo4j; model causal chains as graph edges |
-| AI-augmented analysis | Feed structured annotations as context to LLMs via MCP; responses traceable to source evidence |
-| Biblical / exegetical studies | Code canonical texts with relational chains; integrate classical and patristic corpora |
-| Longitudinal projects | Template versioning and strict validation prevent concept drift across research phases |
-
----
-
-## Architecture
-
-```
-synesis compile project.synp
-         │
-    Lark LALR(1) parser
-         │
-    AST Transformer
-         │
-    Semantic Validator ◄── ontology · bibliography · template contract
-         │
-    Exporters (single pass, all-or-nothing)
-    ├── JSON
-    ├── CSV
-    ├── Excel
-    ├── REFI-QDA
-    ├── DOCX
-    └── Alpaca JSONL  (fine-tuning datasets for open-weight LLMs)
-```
-
-The compiler exposes `compile_string()` for integration with `synesis-lsp`, enabling real-time diagnostics in the VS Code extension without spawning a subprocess.
-
----
-
-## VS Code Integration
-
-The **Synesis Explorer** extension (requires `synesis-lsp`) provides:
-
-- Real-time diagnostics — errors and warnings as you type
-- Semantic syntax highlighting — AST-driven, not regex
-- Tree explorers for References, Codes, Relations, and Ontology
-- Go-to-definition, rename, and hover documentation
-- Relation graph viewer (Mermaid → SVG)
-- Abstract viewer with BibTeX highlights
-- Synesis Dark and Light themes
-
----
-
-## Compatibility
+| Module | Role | Repository |
+|---|---|---|
+| **Compiler** ← you are here | Validates a project against its template and exports the knowledge | [synesis](https://github.com/synesis-lang/synesis) |
+| Coder | Method-guided AI extraction; agents drive it over MCP | [synesis-coder](https://github.com/synesis-lang/synesis-coder) |
+| Skill | The assistant: teaches the language and runs a project with you, in Claude or OpenCode | [synesis-skill](https://github.com/synesis-lang/synesis-skill) |
+| Graph | Materializes the knowledge in graph databases for queries, metrics and AI agents | [synesis-graph](https://github.com/synesis-lang/synesis-graph) |
+| Explorer | VS Code extension: editing, validation, conceptual navigation, relation views | [synesis-vscode](https://github.com/synesis-lang/synesis-vscode) |
+| LSP | Language server: the compiler's diagnostics in any editor | [synesis-lsp](https://github.com/synesis-lang/synesis-lsp) |
+| Help | Offline language reference for people and agents | [synesis-help](https://github.com/synesis-lang/synesis-help) |
+| Zotero | Sources, highlights and notes enter the project | [zotero-synesis-export](https://github.com/synesis-lang/zotero-synesis-export) |
 
 | Package | Latest | Requires synesis | Python |
 |---|---|---|---|
@@ -358,21 +406,45 @@ The **Synesis Explorer** extension (requires `synesis-lsp`) provides:
 
 ---
 
-## Intellectual Genealogy
+## Documentation
 
-Synesis is the formal culmination of a research and development trajectory spanning more than a decade. Its architecture, domain vocabulary, and methodological requirements emerged from successive implementations across qualitative research, professional consultancy, and biblical hermeneutics:
+- [synesis-lang.org](https://synesis-lang.org): the language in one page
+- [Documentation](https://synesis-lang.org/en/) (English) · [Documentação](https://synesis-lang.org/pt/) (Português)
+- [Getting started](https://synesis-lang.org/en/tutorials/getting-started.html)
+- `pip install synesis-help` and `synesis-help`: the language reference offline, for people and agents
+
+---
+
+## Intellectual genealogy
+
+Synesis is the formal culmination of a research and development trajectory spanning more than a
+decade. Its architecture, domain vocabulary and methodological requirements emerged from
+successive implementations across qualitative research, professional consultancy and biblical
+hermeneutics:
 
 | Period | Work | Contribution |
 |---|---|---|
-| 2011–2013 | BDM — Banco de Dados Multimodal | First definition of: sources, items, factors, relations, ontology, knowledge graph as an integrated structure |
-| 2016–2018 | SocioAtlas | CAQDAS ecosystem integrating annotations, audit trails, Zotero, and graph visualization |
+| 2011–2013 | BDM — Banco de Dados Multimodal | First definition of sources, items, factors, relations, ontology and knowledge graph as an integrated structure |
+| 2016–2018 | SocioAtlas | CAQDAS ecosystem integrating annotations, audit trails, Zotero and graph visualization |
 | 2019–2020 | DSAP annotation pipeline | Professional validation of the corpus → item → summary → theme → score audit trail |
-| 2022 | SocioAtlas para Google Sheets | Collaborative access; first attempt at systematic theological annotation in the same framework |
-| 2024 | DGT7 | Text-file knowledge representation; exposed the need for formal, validatable syntax |
+| 2022 | SocioAtlas para Google Sheets | Collaborative access; first systematic theological annotation in the same framework |
+| 2024 | DGT7 | Text-file knowledge representation; exposed the need for a formal, verifiable syntax |
 
-All prior works are authored by Christian Maciel de Britto. The `NOTICE` file in the repository records the formal copyright notices for each predecessor work.
+All prior works are authored by Christian Maciel de Britto. The `NOTICE` file records the formal
+copyright notices for each predecessor work. The name comes from the Greek *σύνεσις*:
+understanding, synthesis.
 
 ---
+
+## Contributing
+
+Issues and pull requests are welcome. See [CONTRIBUTING.md](https://github.com/synesis-lang/synesis/blob/main/CONTRIBUTING.md)
+and the [Contributor License Agreement](https://github.com/synesis-lang/synesis/blob/main/CLA.md).
+
+## Citation
+
+If you use Synesis in research, please cite it: GitHub's "Cite this repository" button reads
+[CITATION.cff](https://github.com/synesis-lang/synesis/blob/main/CITATION.cff).
 
 ## License
 
@@ -384,8 +456,8 @@ version 3 only (AGPL-3.0-only), with the Synesis Data-Output Exception** — see
 SPDX identifier: `LicenseRef-Synesis-AGPL-3.0-with-Data-Output-Exception`
 
 **Your research data and compiled outputs are yours.** The files you feed to
-Synesis and the artifacts it produces from them — JSON, CSV, Excel, REFI-QDA,
-DOCX, Alpaca JSONL, and knowledge-graph exports — are **not** covered by the
+Synesis and the artifacts it produces from them — JSON, CSV, Excel, Alpaca JSONL,
+SKOS, OKF and knowledge-graph exports — are **not** covered by the
 AGPL and carry no copyleft obligation toward Synesis. You may license and use
 those outputs however you wish. This holds even when an output carries
 Synesis's own runtime material, such as the JavaScript and CSS embedded in a
