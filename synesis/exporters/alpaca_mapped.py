@@ -44,7 +44,6 @@ from synesis.semantic.project_blocks import ALPACA_TARGETS, AlpacaPlan, alpaca_p
 AlpacaPair = Dict[str, str]
 
 # Tipos cujo texto vai na linha seguinte ao rotulo (podem ter varias linhas).
-_BLOCK_TYPES = (FieldType.TEXT, FieldType.MEMO, FieldType.QUOTATION, FieldType.CHAIN)
 _COUNTED_TYPES = (FieldType.ENUMERATED, FieldType.ORDERED)
 
 
@@ -193,13 +192,10 @@ def _render_key(names: List[str], unit: Dict[str, List[Any]], template: Template
         return ""
     if len(names) == 1:
         return rendered[0][1]
-    blocks = []
-    for name, text in rendered:
-        if template.field_specs[name].type in _BLOCK_TYPES:
-            blocks.append(f"{name}:\n{text}")
-        else:
-            blocks.append(f"{name}: {text}")
-    return "\n".join(blocks)
+    # "campo: conteudo", com espaco, sempre na mesma linha: um rotulo seguido de quebra
+    # de linha ficava colado ao conteudo ("chain:isca...") onde as linhas se juntam.
+    # Conteudo de varias linhas continua nas linhas seguintes.
+    return "\n".join(f"{name}: {text}" for name, text in rendered)
 
 
 # ---------------------------------------------------------------------------
