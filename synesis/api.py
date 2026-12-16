@@ -217,6 +217,7 @@ class MemoryCompilationResult:
                 "The compilation has errors (success=False): nothing is exported. "
                 "See get_diagnostics()."
             )
+        self._refuse_partial("csv")
         try:
             import pandas as pd
         except ImportError:
@@ -285,6 +286,7 @@ class MemoryCompilationResult:
             >>> dfs = result.to_dataframes()
             >>> dfs["items"].head()
         """
+        self._refuse_partial("csv")
         try:
             import pandas as pd
         except ImportError:
