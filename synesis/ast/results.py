@@ -1483,6 +1483,30 @@ class DuplicateSourceBibref(ValidationError):
 
 
 @dataclass(frozen=True)
+class DuplicateItemLabel(ValidationError):
+    """Mesmo rotulo (`ITEM @ref AS rotulo`) em dois ITEMs da mesma fonte. (E180)"""
+
+    bibref: str
+    label: str
+    first_location: SourceLocation
+    CODE: ClassVar[str] = "SYNESIS_E180"
+
+    def to_diagnostic(self) -> str:
+        same_file = self.first_location.file == self.location.file
+        where = "" if same_file else f"in `{self.first_location.file}`, "
+        return (
+            f"The label `{self.label}` is already used by another ITEM of `@{self.bibref}`\n"
+            f"  ({where}line {self.first_location.line}).\n"
+            f"  The label identifies the ITEM within its source, so each one is used once.\n"
+            f"  Give one of the two ITEMs another label, or remove its `AS`."
+        )
+
+    def to_cli_line(self) -> str:
+        first = f"{self.first_location.file.name}:{self.first_location.line}"
+        return f"Label `{self.label}` duplicated in the ITEMs of `@{self.bibref}` (first in {first})"
+
+
+@dataclass(frozen=True)
 class DuplicateOntologyDescription(ValidationError):
     """Dois blocos ONTOLOGY com description identica. (erro 71)"""
 

@@ -73,6 +73,7 @@ from synesis.parser.lexer import (
 from synesis.parser.paths import INCLUDE_EXTENSIONS, expand_include, resolve_include, uri_to_path
 from synesis.parser.template_loader import load_template
 from synesis.parser.transformer import SynesisTransformer
+from synesis.semantic.linker import duplicate_item_labels
 from synesis.semantic.validator import SemanticValidator
 
 
@@ -310,6 +311,10 @@ def _validate_semantics(
             ))
         else:
             seen_bibrefs[key] = source
+
+    # Rotulos de ITEM repetidos (E180), tambem no escopo do arquivo aberto
+    for error in duplicate_item_labels(items):
+        result.add(error)
 
     # Constrói índice de ontologia
     ontology_index = context.ontology_index or {}

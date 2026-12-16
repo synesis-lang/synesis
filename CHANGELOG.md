@@ -8,6 +8,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **`ITEM @ref AS label`**: an optional label that identifies the ITEM within its source. The item id in the JSON
+  (`corpus[].id`, `indices.triples[].source_item`) and in the OKF anchors is the position of the ITEM
+  (`smith2024_item0002`), so inserting an ITEM renumbers the ones after it. With a label the id is
+  `smith2024.q7k2` and does not depend on the position. Letters, digits, `-` and `_`; case is ignored, as in
+  the bibref. The same label on two ITEMs of one source is an error (E180), also across files. An ITEM
+  without `AS` keeps the id it has today. AST: `ItemNode.label`.
+
 ## [0.18.0] - 2026-12-15
 
 Annotation in phases (SEP-0003) and the correction of the values the compiler altered. Anyone who compiles
