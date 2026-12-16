@@ -61,6 +61,14 @@ from synesis.semantic.occurrences import (
     item_field_value,
 )
 from synesis.semantic.ontology_values import project_ontology
+from synesis.semantic.written_number import read_written_number
+
+
+def _holds_chain(value: Any) -> bool:
+    """O valor e uma cadeia, ou uma lista que contem alguma."""
+    if isinstance(value, ChainNode):
+        return True
+    return isinstance(value, list) and any(isinstance(v, ChainNode) for v in value)
 
 
 def _merge_code_values(extra_fields: Dict[str, Any], field_name: str, values: List[str]) -> None:
@@ -119,6 +127,8 @@ class Linker:
         # Forma canonica de ORDERED: o dado materializado e sempre o indice.
         # Roda antes de qualquer consumo (topic_index, code_usage, export).
         self._normalize_ordered_values()
+        # `->` e `,` lidos pelo conteudo ou pelo nome, sem o tipo: o texto volta.
+        self._restore_written_text()
 
         # Erro 70: bibrefs duplicados em blocos SOURCE (mesmo arquivo ou arquivos diferentes)
         self._check_duplicate_source_bibrefs()
@@ -293,20 +303,113 @@ class Linker:
         if not self.template:
             return
 
+        specs = self.template.field_specs or {}
         ordered_names = [
-            name
-            for name, spec in (self.template.field_specs or {}).items()
+            name for name, spec in specs.items()
             if spec.type == FieldType.ORDERED and spec.values
         ]
-        if not ordered_names:
+        scale_names = [
+            name for name, spec in specs.items() if spec.type == FieldType.SCALE
+        ]
+        if not ordered_names and not scale_names:
             return
 
         for source in self.sources:
             self._coerce_ordered_in(source.fields, ordered_names)
+            self._coerce_scale_in(source.fields, scale_names)
         for item in self.items:
             self._coerce_ordered_in(item.extra_fields, ordered_names)
+            self._coerce_scale_in(item.extra_fields, scale_names)
         for ontology in self.ontologies:
             self._coerce_ordered_in(ontology.fields, ordered_names)
+            self._coerce_scale_in(ontology.fields, scale_names)
+
+    def _restore_written_text(self) -> None:
+        """Devolve o texto escrito onde o transformer leu cadeia ou lista sem o tipo.
+
+        O transformer nao conhece o template: `->` no valor vira cadeia e um campo
+        chamado `code`/`chain` vira lista de codigos/cadeia, qualquer que seja o
+        tipo declarado. Aqui o TIPO decide: fora de CODE e CHAIN, o valor e o
+        texto como foi escrito. O texto sai da forma canonica (`A -> B`, `a, b`)
+        ou, se a grafia foi outra, do que o transformer guardou.
+        """
+        if not self.template:
+            return
+        specs = self.template.field_specs or {}
+
+        def non_chain(name: str) -> bool:
+            spec = specs.get(name)
+            return spec is not None and spec.type != FieldType.CHAIN
+
+        def as_text(value: Any) -> Any:
+            if isinstance(value, ChainNode):
+                return value.as_text()
+            if isinstance(value, list):
+                return [as_text(v) for v in value]
+            return value
+
+        # Cadeia lida pelo conteudo, em campo que nao e CHAIN (SOURCE e ITEM).
+        for source in self.sources:
+            for name, value in list(source.fields.items()):
+                if non_chain(name) and _holds_chain(value):
+                    source.fields[name] = as_text(value)
+        for item in self.items:
+            for name, value in list(item.extra_fields.items()):
+                if non_chain(name) and _holds_chain(value):
+                    item.extra_fields[name] = as_text(value)
+
+        # Nome roteado (`code`/`codes`, `chain`/`chains`) com tipo diferente.
+        misrouted = {
+            name: spec.type
+            for name, spec in specs.items()
+            if spec.scope == Scope.ITEM
+            and (
+                (name.lower() in {"code", "codes"} and spec.type != FieldType.CODE)
+                or (name.lower() in {"chain", "chains"} and spec.type != FieldType.CHAIN)
+            )
+        }
+        if not misrouted:
+            return
+        for item in self.items:
+            for name in misrouted:
+                occurrences = entries_named(item, name)
+                if not occurrences:
+                    continue
+                texts: List[str] = []
+                for entry in occurrences:
+                    value = entry.value
+                    if isinstance(value, ChainNode):
+                        texts.append(value.as_text())
+                        item.chains = [c for c in item.chains if c is not value]
+                    elif isinstance(value, list):
+                        texts.append(
+                            entry.written if entry.written is not None
+                            else ", ".join(str(v) for v in value)
+                        )
+                        for code in value:
+                            if code in item.codes:
+                                item.codes.remove(code)
+                    else:
+                        texts.append(str(value))
+                item.code_locations.pop(name, None)
+                item.extra_fields[name] = texts[0] if len(texts) == 1 else texts
+
+    @staticmethod
+    def _coerce_scale_in(
+        fields: Dict[str, Any] | None,
+        scale_names: List[str],
+    ) -> None:
+        """Le como numero o valor dos campos SCALE (o parser o entrega escrito)."""
+        if not fields:
+            return
+
+        for field_name in scale_names:
+            value = fields.get(field_name)
+            if not isinstance(value, str):
+                continue
+            number = read_written_number(value)
+            if number is not None:
+                fields[field_name] = number
 
     @staticmethod
     def _coerce_ordered_in(

@@ -8,6 +8,60 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-15
+
+Annotation in phases (SEP-0003) and the correction of the values the compiler altered. Anyone who compiles
+a project with a text field that starts with a digit should read **Changed** first.
+
+### Added
+- **`synesis compile --until-phase <name>`** (SEP-0003, accepted 2026-12-15): validates a project between annotation
+  phases. A required field of a phase declared *after* `<name>` is not an error (E020 once per block)
+  but one informational notice per phase and field (I168, with the block count). A value that is
+  present is still validated, and every other rule is unchanged. Without the option nothing changes.
+  The same parameter exists in `synesis.load(until_phase=...)` and `SynesisCompiler(until_phase=...)`.
+  An unknown phase is E169. The result is marked as partial: the CLI prints a banner and the JSON gets
+  `export_metadata.until_phase`; only the JSON is written under the option (any other export is E170,
+  and the in-memory exports other than JSON raise `ValueError`). Diagnostic codes 168-179 are reserved
+  for SEP-0003.
+- AST: `ChainNode.written` / `ChainNode.as_text()` and `FieldEntry.written` keep the text of a value read
+  as a chain or a code list when it was not written in the canonical form (`A->B`, `a,b ,c`), so a field
+  that is not CHAIN/CODE gets its text back. Nothing is stored for the canonical form.
+
+### Fixed
+- **A value that starts with a digit was altered in the compiled output, without any warning.**
+  `2.000 entrevistados` came out as `2.0entrevistados`, `0800-025-9666` as `800-025-9666`,
+  `01/02/2026` as `1/02/2026`, and `2.50` / `007` as the numbers `2.5` / `7`. It affected
+  every text field (QUOTATION, TEXT, MEMO...) in SOURCE and ITEM, so the evidence recorded by the
+  researcher could differ from the compiled JSON, CSV, XLSX and Alpaca. The value now reaches the
+  output exactly as written; a number is read as a number only where the declared type asks for
+  one (SCALE, ORDERED). In 16 of the 58 reference projects the compiled output differs for this reason
+  and only for this reason (a space restored after the number, or a number now exported as text).
+- `->` in a field that is not CHAIN (`trecho: Menu A -> B.`) was read as a chain and rejected
+  (E028). The field keeps the text as written; a CHAIN field is unchanged.
+- A value that starts with `:` (`trecho: : starts like this`) or a number followed by `:`
+  (`12:30 horas`) made the whole file unreadable. Both are now plain values, in a one-line value
+  and in a continuation line. The grammar gains the `COLON_TEXT` terminal; `TEXT_LINE` is unchanged and
+  the standalone parser was regenerated.
+- A field named `code`/`codes` or `chain`/`chains` whose declared type is not CODE/CHAIN was
+  split into a list or read as a chain by its NAME. The declared type now decides; the text is
+  kept as written (including spacing, e.g. `a,b ,c`) and does not enter the code index.
+- E033 (invalid character in an identifier) now explains that `#` starts a comment only on a line
+  of its own, when the invalid character comes from a trailing `# comment` in a CODE field.
+
+### Changed
+- **Output change to expect (decided: the compiled value follows the declared type of the field).** A
+  TEXT-like field (QUOTATION, TEXT, MEMO, DATE, TOPIC) written only with digits (`score: 2`, `period: 1954`,
+  `ind: 001`) was exported as a JSON number, and `001` lost its zeros; it is now exported as text (`"2"`,
+  `"1954"`, `"001"`), as its declared type says. CODE gives a list of texts, ENUMERATED gives text, and SCALE
+  and ORDERED are still exported as numbers. Consumers that compare these values as numbers must read them
+  as text. The same change reaches CSV and XLSX. The Alpaca export is unaffected on the reference projects.
+  This is a defect correction, not a language change, and needs no SEP.
+- Fields named `note`/`notes`/`memo`/`memos` keep their legacy list form in the JSON (text intact);
+  only the value-shape errors above were corrected.
+- Performance, measured on the largest annotation set of the reference projects with an editable build
+  (3.8 MB of annotations, two alternating runs): compile time 5.7 s to 5.9 s (within the noise between runs),
+  peak memory 433 MB to 457 MB (about +5.5%). The origin of the increase was not investigated.
+
 ## [0.17.1] - 2026-12-11
 
 ### Changed

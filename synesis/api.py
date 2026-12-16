@@ -107,10 +107,25 @@ class MemoryCompilationResult:
     bibliography: Optional[Dict[str, BibEntry]] = None
     dataset: Optional[Dict[str, Any]] = None
     stats: CompilationStats = field(default_factory=CompilationStats)
+    # Validacao parcial (SEP-0003): nome da fase ate onde se validou; None = final.
+    until_phase: Optional[str] = None
 
     def has_errors(self) -> bool:
         """Retorna True se houver erros de validacao."""
         return self.validation_result.has_errors()
+
+    def _refuse_partial(self, export: str) -> None:
+        """E170: so o JSON leva a marca de incompleto (`export_metadata.until_phase`)."""
+        if self.until_phase is None:
+            return
+        from synesis.ast.results import PartialExportNotSupported
+
+        raise ValueError(
+            PartialExportNotSupported(
+                location=SourceLocation(Path("<project>"), 1, 1),
+                formats=[export], until_phase=self.until_phase,
+            ).to_diagnostic()
+        )
 
     def _exportable(self) -> bool:
         """Exporta so compilacao sem erros (igual a interface em disco: `to_json`, `to_csv`...)."""
@@ -147,7 +162,8 @@ class MemoryCompilationResult:
         from synesis.exporters.json_export import build_json_payload
 
         return build_json_payload(
-            self.linked_project, self.template, self.bibliography, self.dataset
+            self.linked_project, self.template, self.bibliography, self.dataset,
+            until_phase=self.until_phase,
         )
 
     def to_csv_tables(self) -> Dict[str, tuple]:
@@ -165,6 +181,7 @@ class MemoryCompilationResult:
             >>> for row in rows:
             ...     print(row["bibref"])
         """
+        self._refuse_partial("csv")
         if self.linked_project is None or self.has_errors():  # so compilacao sem erros
             return {}
         from synesis.exporters.csv_export import build_csv_tables
@@ -223,6 +240,7 @@ class MemoryCompilationResult:
             >>> pairs = result.to_alpaca_pairs()
             >>> print(len(pairs))
         """
+        self._refuse_partial("alpaca")
         if self.linked_project is None or self.has_errors():  # so compilacao sem erros
             return []
         from synesis.exporters.alpaca_export import build_alpaca_pairs
@@ -241,6 +259,7 @@ class MemoryCompilationResult:
             >>> files = result.to_okf_files()
             >>> print(files["index.md"])
         """
+        self._refuse_partial("okf")
         if self.linked_project is None or self.has_errors() or not self.template:
             return {}
         from synesis.exporters.okf_export import build_okf_bundle
@@ -289,6 +308,7 @@ def load(
     template_filename: str = "<template>",
     bibliography_contents: Optional[Dict[str, str]] = None,
     check_codes: bool = False,
+    until_phase: Optional[str] = None,
 ) -> MemoryCompilationResult:
     """
     Compila projeto Synesis a partir de strings em memoria.
@@ -317,6 +337,10 @@ def load(
         template_filename: Nome virtual para mensagens de erro
         check_codes: True emite um E004 (com sugestao) por codigo usado sem
             conceito na ontologia. False (padrao) emite um unico resumo E090.
+        until_phase: Nome de uma PHASE do projeto (SEP-0003). Campo REQUIRED de fase
+            declarada DEPOIS dela deixa de ser erro e vira um I168 por (fase, campo);
+            o resultado fica marcado como parcial (so o JSON e exportavel). None
+            (padrao) e a compilacao final.
 
     Returns:
         MemoryCompilationResult com projeto compilado e metodos de exportacao
@@ -437,11 +461,24 @@ def load(
         e.entry_key.lower() for e in validation_result.errors
         if isinstance(e, MalformedBibliographyEntry)
     }
+    pending_required: Dict[str, str] = {}
+    if until_phase is not None:
+        from synesis.ast.results import UnknownUntilPhase
+        from synesis.semantic.project_blocks import until_phase_plan
+
+        pending_required, unknown_phases = until_phase_plan(project, until_phase)
+        if unknown_phases is not None:
+            validation_result.add(UnknownUntilPhase(
+                location=project.location or SourceLocation(Path(project_filename), 1, 1),
+                name=until_phase, available=unknown_phases,
+            ))
     validator = SemanticValidator(
         template, bibliography, ontology_index,
         malformed_bib_keys=malformed_keys,
         dataset=dataset_index or {},
         check_codes=check_codes,
+        pending_required=pending_required,
+        until_phase=until_phase,
     )
 
     _merge_validation(validation_result, validator.validate_project(project))
@@ -460,6 +497,8 @@ def load(
     )
     if summary is not None:
         validation_result.add(summary)
+    for pending in validator.pending_phase_fields():
+        validation_result.add(pending)
 
     # 7. Vinculacao
     linker = Linker(sources, items, ontologies, project=project, template=template)
@@ -479,6 +518,7 @@ def load(
         bibliography=bibliography,
         dataset=dataset_index,
         stats=stats,
+        until_phase=until_phase,
     )
 
 

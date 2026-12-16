@@ -145,6 +145,14 @@ class ChainNode:
     relations: List[str]
     location: SourceLocation
     node_locations: Optional[List[SourceLocation]] = None
+    # Texto como foi escrito, SO quando difere da forma canonica `A -> B`
+    # (`A->B`, espacos duplos, varias linhas). Serve a um campo que nao e CHAIN e
+    # recebeu `->` no texto: o valor volta como foi escrito, sem custo no caso comum.
+    written: Optional[str] = field(default=None, compare=False, repr=False)
+
+    def as_text(self) -> str:
+        """O valor como texto: o escrito, ou a forma canonica `A -> B`."""
+        return self.written if self.written is not None else " -> ".join(self.nodes)
 
     def to_triples(self, has_relations: bool = False) -> List[Tuple[str, str, str]]:
         """
@@ -353,6 +361,9 @@ class FieldEntry:
     column: int
     lines: Optional[List[Any]] = None
     code_locations: Optional[List[SourceLocation]] = None
+    # Texto escrito de uma lista de codigos, SO quando difere de `a, b` (nome roteado
+    # `code`/`codes` num campo que nao e CODE).
+    written: Optional[str] = None
 
     @property
     def location(self) -> SourceLocation:

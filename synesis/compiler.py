@@ -175,8 +175,12 @@ class CompilationResult:
 
 
 class SynesisCompiler:
-    def __init__(self, project_path: Path, *, check_codes: bool = False):
+    def __init__(
+        self, project_path: Path, *, check_codes: bool = False, until_phase: Optional[str] = None
+    ):
         self.project_path = Path(project_path)
+        # Validacao parcial (SEP-0003): REQUIRED de fases depois desta nao e erro.
+        self.until_phase = until_phase
         self.project_dir = self.project_path.parent
         # Desligado: codigo sem conceito na ontologia vira uma linha de resumo
         # (E090) em vez de um E004 com sugestao por ocorrencia. Antes de gerar a
@@ -576,14 +580,27 @@ class SynesisCompiler:
         dataset: Optional[Dict[str, Any]] = None,
     ) -> ValidationResult:
         ontology_index = {o.concept: o for o in ontologies}
+        result = ValidationResult()
+        pending_required: Dict[str, str] = {}
+        if self.until_phase is not None:
+            from synesis.ast.results import UnknownUntilPhase
+            from synesis.semantic.project_blocks import until_phase_plan
+
+            pending_required, unknown = until_phase_plan(project, self.until_phase)
+            if unknown is not None:
+                result.add(UnknownUntilPhase(
+                    location=project.location or SourceLocation(self.project_path, 1, 1),
+                    name=self.until_phase, available=unknown,
+                ))
         validator = SemanticValidator(
             template, bibliography, ontology_index,
             norm_cache=norm_cache,
             malformed_bib_keys=malformed_bib_keys or set(),
             dataset=dataset or {},
             check_codes=self.check_codes,
+            pending_required=pending_required,
+            until_phase=self.until_phase,
         )
-        result = ValidationResult()
 
         self._merge(result, validator.validate_project(project))
         self._merge(result, validator.validate_identity_uniqueness(sources))
@@ -601,6 +618,8 @@ class SynesisCompiler:
         )
         if summary is not None:
             result.add(summary)
+        for pending in validator.pending_phase_fields():
+            result.add(pending)
         return result
 
     def link_all(

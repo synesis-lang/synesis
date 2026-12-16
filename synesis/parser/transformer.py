@@ -120,12 +120,14 @@ def _field_entry(
     altera): copiá-las dobraria o custo de serializar os nós.
     """
     code_locations = None
+    written = None
     if isinstance(value, TextBlockValue):
         if lines is None:
             lines = value.lines
         value = value.text
     elif isinstance(value, CodeListValue):
         code_locations = value.locations or None
+        written = value.written
         value = list(value.values)
     elif isinstance(value, list):
         value = list(value)
@@ -137,6 +139,7 @@ def _field_entry(
         column=location.column,
         lines=lines,
         code_locations=code_locations,
+        written=written,
     )
 
 
@@ -177,6 +180,8 @@ def _normalize_field_name(name: str) -> str:
 class CodeListValue:
     values: List[str]
     locations: List[SourceLocation]
+    # Texto escrito, SO quando difere de `a, b` (ver FieldEntry.written).
+    written: Optional[str] = None
 
 
 @dataclass
@@ -278,6 +283,11 @@ def _parse_code_lines(file_path: Path, lines: List[Any]) -> CodeListValue:
     return CodeListValue(values=values, locations=locations)
 
 
+def _written_if_not_canonical(canonical: str, text: str) -> Optional[str]:
+    """O texto escrito, so quando difere da forma canonica reconstruivel."""
+    return None if canonical == text else text
+
+
 def _parse_chain_lines(
     file_path: Path, lines: List[Any], location: SourceLocation
 ) -> ChainNode:
@@ -293,11 +303,13 @@ def _parse_chain_lines(
                 part = part.strip()
                 if part:
                     nodes.append(part)
+    text = _dedent_text("\n".join(_line_texts(lines)))
     return ChainNode(
         nodes=nodes,
         relations=[],
         location=location,
         node_locations=locations if locations else None,
+        written=_written_if_not_canonical(" -> ".join(nodes), text),
     )
 
 
@@ -316,6 +328,42 @@ def _lines_contain_chain(lines: list) -> bool:
         if "->" in text:
             return True
     return False
+
+
+class _WrittenInt(int):
+    """Inteiro que guarda o token escrito (lexema e posicao)."""
+
+    token: Token
+
+
+class _WrittenFloat(float):
+    """Decimal que guarda o token escrito (lexema e posicao)."""
+
+    token: Token
+
+
+def _literal_value_token(number: Any, rest: Token | None) -> Token:
+    """Valor de texto que comeca com algarismo, como foi escrito.
+
+    O lexer separa o numero do resto e descarta o espaco entre os dois; o espaco
+    volta pelas posicoes dos tokens. O Token resultante toma a posicao do numero,
+    como qualquer outro valor de texto.
+    """
+    written: Token = number.token
+    text = written.value
+    if rest is not None:
+        gap = (rest.start_pos or 0) - (written.end_pos or 0)
+        text = text + " " * max(gap, 0) + str(rest)
+    return Token(
+        "TEXT_LINE",
+        text,
+        start_pos=written.start_pos,
+        line=written.line,
+        column=written.column,
+        end_line=rest.end_line if rest is not None else written.end_line,
+        end_column=rest.end_column if rest is not None else written.end_column,
+        end_pos=rest.end_pos if rest is not None else written.end_pos,
+    )
 
 
 class SynesisTransformer(Transformer):
@@ -343,8 +391,17 @@ class SynesisTransformer(Transformer):
         return token.value
 
     def NUMBER(self, token: Token) -> int | float:  # noqa: N802
+        # O numero convertido carrega o lexema escrito e a posicao: ARITY e SCALE
+        # usam o numero; um valor de texto que COMECA com algarismo ("2.000
+        # entrevistados", "0800-025-9666") precisa do texto como foi escrito.
         value = token.value
-        return int(value) if value.isdigit() else float(value)
+        number: _WrittenInt | _WrittenFloat
+        if value.isdigit():
+            number = _WrittenInt(value)
+        else:
+            number = _WrittenFloat(value)
+        number.token = token
+        return number
 
     def TEXT_LINE(self, token: Token) -> str:  # noqa: N802
         return token
@@ -1312,9 +1369,13 @@ class SynesisTransformer(Transformer):
             if lname in {"code", "codes"}:
                 if isinstance(value, Token):
                     value = _split_codes_from_line(self.file_path, value)
+                    value.written = _written_if_not_canonical(", ".join(value.values), value_str)
                 elif "," in value_str:
                     parts = [part.strip() for part in value_str.split(",") if part.strip()]
-                    value = CodeListValue(values=parts, locations=[])
+                    value = CodeListValue(
+                        values=parts, locations=[],
+                        written=_written_if_not_canonical(", ".join(parts), value_str),
+                    )
                 else:
                     value = value_str
             elif "->" in value_str:
@@ -1325,11 +1386,15 @@ class SynesisTransformer(Transformer):
                         relations=[],
                         location=location,
                         node_locations=locations if locations else None,
+                        written=_written_if_not_canonical(" -> ".join(nodes), value_str),
                     ), [value])
                     return (name, converted, location)
                 else:
                     elements = [part.strip() for part in value_str.split("->") if part.strip()]
-                    value = ChainNode(nodes=elements, relations=[], location=location)
+                    value = ChainNode(
+                        nodes=elements, relations=[], location=location,
+                        written=_written_if_not_canonical(" -> ".join(elements), value_str),
+                    )
             else:
                 if token_value is not None:
                     value = TextBlockValue(text=value_str, lines=[token_value])
@@ -1338,8 +1403,12 @@ class SynesisTransformer(Transformer):
         return (name, value, location)
 
     def value(self, items: List[Any]) -> Any:
-        if len(items) == 2 and isinstance(items[0], (int, float)) and isinstance(items[1], str):
-            return f"{items[0]}{items[1]}".strip()
+        if isinstance(items[0], (_WrittenInt, _WrittenFloat)):
+            # Valor que comeca com algarismo: o texto fica como foi escrito. O numero
+            # so e lido como numero onde o TIPO do campo pede (SCALE; ORDERED), no
+            # validador e no linker.
+            rest = items[1] if len(items) == 2 and isinstance(items[1], Token) else None
+            return _literal_value_token(items[0], rest)
         value = items[0]
         if isinstance(value, CodeListValue):
             return value

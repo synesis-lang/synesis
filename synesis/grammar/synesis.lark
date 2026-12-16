@@ -253,15 +253,17 @@ field_entry: field_key ":" value NEWLINE continuation_block?
 
 value: STRING
      | NUMBER TEXT_LINE
+     | NUMBER COLON_TEXT
      | NUMBER
      | chain_expr
      | code_list
      | TEXT_LINE
+     | COLON_TEXT
 
 code_list: CODE_ELEMENT ("," CODE_ELEMENT)*
 
 continuation_block: _INDENT text_block _DEDENT
-text_block: TEXT_LINE (NEWLINE TEXT_LINE)* NEWLINE?
+text_block: (TEXT_LINE | COLON_TEXT) (NEWLINE (TEXT_LINE | COLON_TEXT))* NEWLINE?
 
 chain_expr: CHAIN_ELEMENT ("->" CHAIN_ELEMENT)+
 
@@ -295,6 +297,12 @@ COMPARATOR: ">=" | "<=" | "=" | ">" | "<"
 // MUDANCA #2: Documentacao explicita - captura todos os caracteres exceto quebras
 // Permite simbolos cientificos: n=2383, p<0.05, ratio=3/4, etc.
 TEXT_LINE.3: /[^\s\n\r:][^\n\r]*/
+
+// Valor de anotacao que COMECA com ":" ("12:30 horas", ": comeca assim."). TEXT_LINE
+// nao pode comecar com ":" (colide com o ":" de `campo: valor` e de `IDENTIFIER ":"`);
+// o analisador contextual so oferece COLON_TEXT onde um valor e esperado, depois do
+// ":" do campo ou de um numero, e nunca onde o ":" separador e esperado.
+COLON_TEXT.3: /:[^\n\r]*/
 
 COMMENT: "#" /[^\n]*/
 

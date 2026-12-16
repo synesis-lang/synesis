@@ -31,6 +31,7 @@ from typing import Any, Dict, Optional
 
 from synesis.ast.nodes import ChainNode, FieldEntry, FieldType, OntologyNode, TemplateNode
 from synesis.semantic.occurrences import resolve_occurrence
+from synesis.semantic.written_number import read_written_number
 
 # Nomes que o transformer desvia para atributos próprios do OntologyNode.
 _ROUTED = {"description", "parent", "parents", "is_a", "isa"}
@@ -66,6 +67,13 @@ def project_value(
         return value
     if field_type == FieldType.CODE:
         return resolve_occurrence(entry, FieldType.CODE)
+    if field_type == FieldType.ORDERED and isinstance(entry.value, str):
+        # O indice chega escrito; em ORDERED o dado e o indice (int).
+        text = entry.value.strip()
+        return int(text) if text.lstrip("-").isdigit() else entry.value
+    if field_type == FieldType.SCALE:
+        number = read_written_number(entry.value)
+        return entry.value if number is None else number
     return entry.value
 
 

@@ -26,7 +26,7 @@ import difflib
 import re
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Dict, List, Optional, Sequence
+from typing import Dict, List, Optional, Sequence, Tuple
 
 from synesis.ast.nodes import ExportNode, FieldType, ProjectNode, Scope, TemplateNode
 from synesis.ast.results import (
@@ -142,6 +142,30 @@ def _norm_path(path: str) -> str:
 
 def _same_path(a: str, b: str) -> bool:
     return _norm_path(a) == _norm_path(b)
+
+
+def until_phase_plan(
+    project: ProjectNode, name: str
+) -> Tuple[Dict[str, str], Optional[List[str]]]:
+    """Campos de fases DEPOIS de `name` (SEP-0003): o que `--until-phase` deixa pendente.
+
+    As fases seguem a ordem de declaracao no `.synp`, a mesma que a validacao de
+    `INPUT` usa. Devolve `({campo: fase}, None)`; se `name` nao e uma fase do
+    projeto, `({}, [nomes declarados])`. Um campo que uma fase ate `name` tambem
+    produz nao e pendente.
+    """
+    phases = list(project.phases or [])
+    names = [phase.name for phase in phases]
+    if name not in names:
+        return {}, names
+    position = names.index(name)
+    produced = {f for phase in phases[: position + 1] for f in phase.fields("FIELDS")}
+    pending: Dict[str, str] = {}
+    for phase in phases[position + 1:]:
+        for field_name in phase.fields("FIELDS"):
+            if field_name not in produced:
+                pending.setdefault(field_name, phase.name)
+    return pending, None
 
 
 def phase_errors(project: ProjectNode, template: Optional[TemplateNode]) -> List[ValidationError]:

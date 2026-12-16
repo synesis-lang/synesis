@@ -356,6 +356,7 @@ def build_json_payload(
     dataset_index: Optional[Dict[str, Any]] = None,
     *,
     generated_at: Optional[str] = None,
+    until_phase: Optional[str] = None,
 ) -> Dict[str, Any]:
     """
     Constroi payload JSON v3.0 em memoria (sem I/O).
@@ -386,9 +387,15 @@ def build_json_payload(
     """
     chain_usage = _build_chain_usage(linked, template)
 
+    export_metadata = _build_export_metadata(linked, generated_at)
+    if until_phase is not None:
+        # SEP-0003: o dado e incompleto de proposito; a chave so existe na validacao
+        # parcial e e a unica marca que o JSON tem de que ainda faltam fases.
+        export_metadata["until_phase"] = until_phase
+
     payload = {
         "version": "3.1",
-        "export_metadata": _build_export_metadata(linked, generated_at),
+        "export_metadata": export_metadata,
         "project": _build_project_section(linked),
         "template": _build_template_section(template),
         "bibliography": _build_bibliography_section(bibliography, linked, template),
@@ -414,6 +421,7 @@ def export_json(
     dataset_index: Optional[Dict[str, Any]] = None,
     *,
     generated_at: Optional[str] = None,
+    until_phase: Optional[str] = None,
 ) -> None:
     """
     Exporta o projeto Synesis em JSON analitico v3.0.
@@ -432,7 +440,8 @@ def export_json(
     path.parent.mkdir(parents=True, exist_ok=True)
 
     data = build_json_payload(
-        linked, template, bibliography, dataset_index, generated_at=generated_at
+        linked, template, bibliography, dataset_index, generated_at=generated_at,
+        until_phase=until_phase,
     )
     payload = json.dumps(data, indent=2, ensure_ascii=False)
     path.write_text(payload, encoding="utf-8")

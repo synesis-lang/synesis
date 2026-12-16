@@ -71,6 +71,7 @@ from synesis.ast.results import (
     MissingRequiredField,
     OntologyWithoutTemplateFields,
     OrderedValueAsLabel,
+    PendingPhaseFields,
     QualifiedChainWithoutRelations,
     ScaleOutOfRange,
     SimpleChainWithRelationsRequired,
@@ -85,6 +86,7 @@ from synesis.ast.results import (
 )
 from synesis.parser.bib_loader import find_bibref, suggest_bibref
 from synesis.semantic.occurrences import raw_item_fields
+from synesis.semantic.written_number import read_written_number
 
 _SUGGESTION_CUTOFF = 0.6
 
@@ -141,12 +143,18 @@ class SemanticValidator:
     # E004 por ocorrencia, com sugestao. Desligado, o codigo indefinido so e
     # contado em undefined_codes, e undefined_codes_summary() devolve o E090.
     check_codes: bool = True
+    # `--until-phase` (SEP-0003): campo REQUIRED de fase posterior -> nome da fase. Ausente,
+    # nao e erro: e contado e resumido em I168.
+    pending_required: Dict[str, str] = field(default_factory=dict)
+    until_phase: Optional[str] = None
 
     def __post_init__(self) -> None:
         # (ITEM, campos lidos das ocorrências) do último ITEM: validate_item
         # consulta os campos do mesmo nó em ~7 verificações seguidas.
         self._item_fields_memo: Tuple[Optional[ItemNode], Optional[Dict[str, Any]]] = (None, None)
         self.undefined_codes: Dict[str, int] = {}
+        # (fase, campo, escopo) -> [blocos sem o campo, primeira localizacao]
+        self._pending: Dict[Tuple[str, str, str], list] = {}
         self.ontology_index = {normalize_code(key, self.norm_cache): value for key, value in self.ontology_index.items()}
         self._concept_keys: list[str] = list(self.ontology_index.keys())
         self._suggestion_cache = _suggestion_cache_for(self._concept_keys)
@@ -653,6 +661,26 @@ class SemanticValidator:
         self._label_owner_cache = owner
         return owner
 
+    def _note_pending(self, field_name: str, scope: Scope, location: SourceLocation) -> None:
+        key = (self.pending_required[field_name], field_name, scope.value)
+        entry = self._pending.get(key)
+        if entry is None:
+            self._pending[key] = [1, location]
+        else:
+            entry[0] += 1
+
+    def pending_phase_fields(self) -> List[PendingPhaseFields]:
+        """I168: um por (fase, campo, escopo), na ordem de fase, campo e escopo."""
+        if not self._pending:
+            return []
+        return [
+            PendingPhaseFields(
+                location=entry[1], phase=phase, field_name=field_name, block_type=scope,
+                block_count=entry[0], until_phase=self.until_phase or "",
+            )
+            for (phase, field_name, scope), entry in sorted(self._pending.items())
+        ]
+
     def undefined_codes_summary(self, location: SourceLocation) -> Optional[UndefinedCodesSummary]:
         """E090 com os codigos contados enquanto check_codes estava desligado."""
         if not self.undefined_codes:
@@ -698,6 +726,12 @@ class SemanticValidator:
 
             # Validacao 2: ausencia completa do bundle
             if not present_fields:
+                # Um BUNDLE pertence a uma fase: o de uma fase ainda nao executada esta
+                # ausente por inteiro, e isso nao e erro sob `--until-phase`.
+                if self.pending_required and all(f in self.pending_required for f in bundle):
+                    for field_name in bundle:
+                        self._note_pending(field_name, scope, location)
+                    continue
                 result.add(
                     MissingBundleField(
                         location=location,
@@ -864,6 +898,9 @@ class SemanticValidator:
             if spec is not None and spec.value_origin in ("bibliography", "dataset"):
                 continue
             if not self._has_value(field_values.get(field_name)):
+                if field_name in self.pending_required:
+                    self._note_pending(field_name, scope, location)
+                    continue
                 result.add(
                     MissingRequiredField(
                         location=location,
@@ -950,6 +987,11 @@ class SemanticValidator:
             return
 
         expected = field_spec.type
+
+        # O transformer le `->` pelo conteudo, sem conhecer o tipo: fora de um campo
+        # CHAIN, a cadeia e o texto como foi escrito.
+        if isinstance(value, ChainNode) and expected != FieldType.CHAIN:
+            value = value.as_text()
 
         if expected == FieldType.TOPIC:
             # Coerção automática: números → string
@@ -1061,6 +1103,10 @@ class SemanticValidator:
             return
 
         if expected == FieldType.SCALE:
+            # O valor chega como foi escrito; SCALE le o numero pelo tipo.
+            written = read_written_number(value)
+            if written is not None:
+                value = written
             if not isinstance(value, (int, float)):
                 result.add(
                     InvalidFieldType(
@@ -1306,6 +1352,8 @@ class SemanticValidator:
         if isinstance(value, list):
             return all(self._is_valid_value_type(field_spec, item) for item in value)
         expected = field_spec.type
+        if isinstance(value, ChainNode) and expected != FieldType.CHAIN:
+            value = value.as_text()
         if expected == FieldType.TOPIC:
             return isinstance(value, str)
         if expected in {
@@ -1323,5 +1371,5 @@ class SemanticValidator:
         if expected == FieldType.ORDERED:
             return isinstance(value, (int, str))
         if expected == FieldType.SCALE:
-            return isinstance(value, (int, float))
+            return read_written_number(value) is not None
         return True

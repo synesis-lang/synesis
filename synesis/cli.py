@@ -462,14 +462,21 @@ def main(ctx: click.Context, verbose: int, quiet: int) -> None:
 @click.option("--force", is_flag=True, help="Generate artifacts even with errors")
 @click.option("--diagnostics-json", "diagnostics_json", type=click.Path(), metavar="PATH",
               help="Also write every diagnostic as JSON (written even when the project has errors)")
-def compile(projects: tuple[str, ...], json_path: str | None, csv_dir: str | None, xls_path: str | None, alpaca_path: str | None, okf_dir: str | None, okf_generated_at: str | None, strict: bool, check_codes: bool, stats: bool, force: bool, diagnostics_json: str | None = None) -> None:
+@click.option("--until-phase", "until_phase", metavar="NAME",
+              help="Validate only up to this PHASE: required fields of later phases are pending, not "
+                   "errors (SEP-0003). Only --json is written, marked as partial")
+def compile(projects: tuple[str, ...], json_path: str | None, csv_dir: str | None, xls_path: str | None, alpaca_path: str | None, okf_dir: str | None, okf_generated_at: str | None, strict: bool, check_codes: bool, stats: bool, force: bool, diagnostics_json: str | None = None, until_phase: str | None = None) -> None:
     """Compile one Synesis project, or link several (compile p1 p2 ...)."""
     # --strict e o portao: nao pode passar com codigos indefinidos escondidos.
     check_codes = check_codes or strict
+    if until_phase is not None:
+        if len(projects) != 1:
+            raise click.UsageError("--until-phase works on one project; compile each project separately.")
+        _refuse_partial_exports(projects[0], until_phase, csv_dir, xls_path, alpaca_path, okf_dir)
     if len(projects) == 1:
         _compile_single(projects[0], json_path, csv_dir, xls_path, alpaca_path, strict, stats, force, check_codes,
                         okf_dir=okf_dir, okf_generated_at=okf_generated_at,
-                        diagnostics_json=diagnostics_json)
+                        diagnostics_json=diagnostics_json, until_phase=until_phase)
     else:
         if diagnostics_json:
             click.echo(click.style(
@@ -481,7 +488,29 @@ def compile(projects: tuple[str, ...], json_path: str | None, csv_dir: str | Non
                        okf_dir=okf_dir)
 
 
-def _compile_single(project: str, json_path: str | None, csv_dir: str | None, xls_path: str | None, alpaca_path: str | None, strict: bool, stats: bool, force: bool, check_codes: bool = False, *, okf_dir: str | None = None, okf_generated_at: str | None = None, diagnostics_json: str | None = None) -> None:
+def _refuse_partial_exports(
+    project: str, until_phase: str, csv_dir: str | None, xls_path: str | None,
+    alpaca_path: str | None, okf_dir: str | None,
+) -> None:
+    """E170: so o JSON leva a marca de incompleto; os demais formatos nao sao gravados."""
+    from synesis.ast.nodes import SourceLocation
+    from synesis.ast.results import PartialExportNotSupported
+
+    requested = [name for name, value in (
+        ("--csv", csv_dir), ("--xls", xls_path), ("--alpaca", alpaca_path), ("--okf", okf_dir),
+    ) if value]
+    if not requested:
+        return
+    error = PartialExportNotSupported(
+        location=SourceLocation(Path(project), 1, 1), formats=requested, until_phase=until_phase,
+    )
+    click.echo(click.style(f"SYNESIS v{VERSION}", bold=True) + f" {_TAGLINE}")
+    _print_diagnostics([error], "ERROR", Path(project).parent)
+    raise SystemExit(1)
+
+
+def _compile_single(project: str, json_path: str | None, csv_dir: str | None, xls_path: str | None, alpaca_path: str | None, strict: bool, stats: bool, force: bool, check_codes: bool = False, *, okf_dir: str | None = None, okf_generated_at: str | None = None, diagnostics_json: str | None = None,
+                    until_phase: str | None = None) -> None:
     """Compile a single Synesis project (unchanged legacy path)."""
     click.echo(click.style(f"SYNESIS v{VERSION}", bold=True) + f" {_TAGLINE}")
     report = _DiagnosticsReport(diagnostics_json, Path(project))
@@ -494,7 +523,7 @@ def _compile_single(project: str, json_path: str | None, csv_dir: str | None, xl
         from synesis.ast.results import MalformedBibliographyEntry, ValidationResult
         from synesis.parser.template_loader import validate_template
 
-        compiler = SynesisCompiler(project_path, check_codes=check_codes)
+        compiler = SynesisCompiler(project_path, check_codes=check_codes, until_phase=until_phase)
 
         # Etapa 1: projeto + template + bibliografia
         spinner.start("Reading project and template")
@@ -584,6 +613,16 @@ def _compile_single(project: str, json_path: str | None, csv_dir: str | None, xl
         _print_diagnostics(validation_result.warnings, "WARNING", project_dir)
         _print_diagnostics(validation_result.info, "INFO", project_dir)
 
+        if until_phase is not None and not any(
+            getattr(e, "CODE", "") == "SYNESIS_E169" for e in validation_result.errors
+        ):
+            from synesis.ast.results import PendingPhaseFields
+
+            pending = sum(1 for e in validation_result.info if isinstance(e, PendingPhaseFields))
+            click.echo(click.style(
+                f"Partial validation: until phase {until_phase}; {pending} pending field(s)", fg="yellow",
+            ))
+
         if stats:
             click.echo("")
             _print_stats(result_stats, linked_project)
@@ -608,7 +647,8 @@ def _compile_single(project: str, json_path: str | None, csv_dir: str | None, xl
 
         if (force or exit_code == 0) and linked_project:
             if json_path:
-                export_json(linked_project, Path(json_path), template, bibliography, dataset)
+                export_json(linked_project, Path(json_path), template, bibliography, dataset,
+                            until_phase=until_phase)
             if csv_dir:
                 export_csv(linked_project, template, Path(csv_dir), bibliography, dataset)
             if xls_path:

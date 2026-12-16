@@ -1343,17 +1343,30 @@ class InvalidIdentifierCharacter(ValidationError):
     invalid_char: str
     CODE: ClassVar[str] = "SYNESIS_E033"
 
+    # `#` abre comentario so em linha propria; no fim de uma linha de valor ele e
+    # parte do valor, e num campo CODE vira um nome invalido.
+    _HASH_NOTE: ClassVar[str] = "a `#` starts a comment only on a line of its own"
+
     def to_diagnostic(self) -> str:
         suggestion = self.name.replace(self.invalid_char, "_")
-        return (
+        message = (
             f"The name `{self.name}` contains the invalid character `{self.invalid_char}`,\n"
             f"  which is not allowed in Synesis identifiers. Identifiers accept\n"
             f"  only letters, digits, underscore and hyphen, and must start with a letter.\n"
             f"  For example: use `{suggestion}` instead of `{self.name}`."
         )
+        if "#" in self.name:
+            message += (
+                f"\n  Note: {self._HASH_NOTE}. At the end of a line it is read as part\n"
+                f"  of the value. Move the comment to the line above."
+            )
+        return message
 
     def to_cli_line(self) -> str:
-        return f"Identifier `{self.name}` contains the invalid character `{self.invalid_char}`"
+        line = f"Identifier `{self.name}` contains the invalid character `{self.invalid_char}`"
+        if "#" in self.name:
+            line += f" ({self._HASH_NOTE})"
+        return line
 
 
 # ---------------------------------------------------------------------------
@@ -3570,6 +3583,88 @@ class AlpacaLegacyDropsQualifier(ExportBlockNotice):
 
     def to_cli_line(self) -> str:
         return f"{self.block}: built-in pairs drop `{self.field_name}` (qualifies `{self.chain_field}`); declare MAP ... TO OUTPUT"
+
+
+# ---------------------------------------------------------------------------
+# Validacao entre fases (SEP-0003): I168, E169, E170
+# ---------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class PendingPhaseFields(ValidationError):
+    """Campo REQUIRED de fase ainda nao executada, ausente sob `--until-phase`. (I168)
+
+    Um aviso por (fase, campo), com a contagem de blocos: nao um erro por bloco.
+    """
+
+    phase: str
+    field_name: str
+    block_type: str
+    block_count: int
+    until_phase: str
+    DEFAULT_SEVERITY: ClassVar[ErrorSeverity] = ErrorSeverity.INFO
+    CODE: ClassVar[str] = "SYNESIS_I168"
+
+    def to_diagnostic(self) -> str:
+        return (
+            f"`{self.field_name}` (phase `{self.phase}`) is pending in {self.block_count} "
+            f"{self.block_type} block(s).\n"
+            f"  Validation stops at phase `{self.until_phase}`: a required field of a later phase\n"
+            f"  is not an error yet. Compile without `--until-phase` for the final check."
+        )
+
+    def to_cli_line(self) -> str:
+        return (
+            f"`{self.field_name}` (phase `{self.phase}`) pending in "
+            f"{self.block_count} {self.block_type} block(s)"
+        )
+
+
+@dataclass(frozen=True)
+class UnknownUntilPhase(ValidationError):
+    """`--until-phase` nomeia uma fase que o projeto nao declara. (E169)"""
+
+    name: str
+    available: list[str] = field(default_factory=list)
+    CODE: ClassVar[str] = "SYNESIS_E169"
+
+    def to_diagnostic(self) -> str:
+        if self.available:
+            known = ", ".join(f"`{n}`" for n in self.available)
+            hint = f"  The project declares the phases: {known}."
+        else:
+            hint = "  The project declares no PHASE block."
+        return (
+            f"`--until-phase {self.name}` does not name a phase of this project.\n{hint}"
+        )
+
+    def to_cli_line(self) -> str:
+        return f"`--until-phase {self.name}`: no such phase"
+
+
+@dataclass(frozen=True)
+class PartialExportNotSupported(ValidationError):
+    """Exportacao que nao e JSON pedida junto com `--until-phase`. (E170)
+
+    Um CSV, XLSX ou Alpaca parcial nao tem onde levar a marca de incompleto e seria
+    tomado por final; so o JSON marca (`export_metadata.until_phase`).
+    """
+
+    formats: list[str]
+    until_phase: str
+    CODE: ClassVar[str] = "SYNESIS_E170"
+
+    def to_diagnostic(self) -> str:
+        names = ", ".join(f"`{f}`" for f in self.formats)
+        return (
+            f"{names} cannot be written with `--until-phase {self.until_phase}`.\n"
+            f"  The data is incomplete by design, and only the JSON export can carry that mark\n"
+            f"  (`export_metadata.until_phase`). Use `--json`, or compile without\n"
+            f"  `--until-phase` for the final artifacts."
+        )
+
+    def to_cli_line(self) -> str:
+        return f"{', '.join(self.formats)} not allowed with --until-phase {self.until_phase}"
 
 
 @dataclass
