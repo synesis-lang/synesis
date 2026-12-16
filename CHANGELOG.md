@@ -8,6 +8,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- `->` in a text field still came out wrong in places that the 0.18.0 correction did not reach, with no error or
+  warning. The exports got the internal form of the parser (`ChainNode(nodes=['Menu A', 'B'], ...`), in the JSON
+  sometimes an object with `nodes` and `relations`, and in the CSV and XLSX of the ONTOLOGY sometimes a text
+  with other spacing or without its line breaks. It affected ITEM fields named `quote`, `quotation`, `note(s)` or
+  `memo(s)`; ONTOLOGY fields of type MEMO, QUOTATION or DATE; the ONTOLOGY `description` of any text type;
+  `parent` and `is_a` of any type except CHAIN and CODE; and any text field in the OKF export and in
+  `EXPORT ALPACA` with `MAP`. The text now comes out as
+  written. The hierarchy that `parent` and `is_a` give by name does not change.
+
+### Changed
+- Two concepts with the same `description` containing `->` now get the W071 warning, as any other repeated
+  description does. `compile --strict` fails on warnings, so a project in this situation stops passing.
+
 ## [0.18.0] - 2026-12-15
 
 Annotation in phases (SEP-0003) and the correction of the values the compiler altered. Anyone who compiles
