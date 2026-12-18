@@ -41,9 +41,10 @@ from synesis.ast.nodes import (
     SourceNode,
     TemplateNode,
 )
-from synesis.ast.normalize import normalize_bibref, normalize_code
+from synesis.ast.normalize import normalize_bibref, normalize_code, normalize_item_label
 from synesis.ast.results import (
     DeprecatedNameBasedHierarchy,
+    DuplicateItemLabel,
     DuplicateOntologyConcept,
     DuplicateOntologyDescription,
     DuplicateSourceBibref,
@@ -95,6 +96,29 @@ def _merge_chain_value(extra_fields: Dict[str, Any], field_name: str, chain: Cha
     extra_fields[field_name] = [existing, chain]
 
 
+def duplicate_item_labels(items: List[ItemNode]) -> List[DuplicateItemLabel]:
+    """E180: mesmo rotulo em dois ITEMs da mesma fonte, inclusive em arquivos diferentes.
+
+    O Linker passa os ITEMs do projeto; o editor (lsp_adapter), os do arquivo aberto.
+    """
+    errors: List[DuplicateItemLabel] = []
+    seen: Dict[Tuple[str, str], SourceLocation] = {}
+    for item in items:
+        if item.label is None:
+            continue
+        location = item.location or SourceLocation(Path("<unknown>"), 1, 1)
+        key = (normalize_bibref(item.bibref), normalize_item_label(item.label))
+        if key in seen:
+            errors.append(
+                DuplicateItemLabel(
+                    location=location, bibref=key[0], label=item.label, first_location=seen[key]
+                )
+            )
+        else:
+            seen[key] = location
+    return errors
+
+
 @dataclass
 class LinkedProject:
     project: ProjectNode
@@ -132,6 +156,8 @@ class Linker:
 
         # Erro 70: bibrefs duplicados em blocos SOURCE (mesmo arquivo ou arquivos diferentes)
         self._check_duplicate_source_bibrefs()
+        for error in duplicate_item_labels(self.items):
+            self.validation_result.add(error)
 
         sources_by_bibref = {normalize_bibref(s.bibref): s for s in self.sources}
         items_by_bibref: Dict[str, List[ItemNode]] = {}
