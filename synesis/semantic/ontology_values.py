@@ -9,7 +9,8 @@ Propósito:
     decide, com ou sem ROLE:
         TEXT  -> o texto como foi escrito (`->` é texto)
         CODE  -> lista de conceitos, uma por ocorrência acumulada
-        demais tipos -> como o transformer produziu
+        CHAIN -> a cadeia
+        demais tipos -> como o transformer produziu, com `->` de volta ao texto
 
 Componentes principais:
     - projected_fields: campos do nó já interpretados (para o validador)
@@ -29,7 +30,14 @@ import unicodedata
 from dataclasses import replace
 from typing import Any, Dict, Optional
 
-from synesis.ast.nodes import ChainNode, FieldEntry, FieldType, OntologyNode, TemplateNode
+from synesis.ast.nodes import (
+    ChainNode,
+    FieldEntry,
+    FieldType,
+    OntologyNode,
+    TemplateNode,
+    value_as_text,
+)
 from synesis.semantic.occurrences import resolve_occurrence
 from synesis.semantic.written_number import read_written_number
 
@@ -47,6 +55,16 @@ def _raw_text(entry: FieldEntry) -> Optional[str]:
     return text or None
 
 
+def _chain_text(entry: FieldEntry, field_type: Optional[FieldType]) -> Optional[str]:
+    """Texto escrito de um `A -> B` num campo cujo tipo declarado não é CHAIN nem CODE."""
+    if field_type in (None, FieldType.CHAIN, FieldType.CODE):
+        return None
+    if not isinstance(entry.value, ChainNode):
+        return None
+    raw = _raw_text(entry)
+    return entry.value.as_text() if raw is None else raw
+
+
 def project_value(
     entry: FieldEntry, field_type: Optional[FieldType], role: Optional[str] = None
 ) -> Any:
@@ -55,15 +73,14 @@ def project_value(
         # LABEL: lista de termos livres, separados por virgula, em NFC.
         text = project_value(entry, FieldType.TEXT)
         return [unicodedata.normalize("NFC", t.strip()) for t in str(text).split(",") if t.strip()]
+    text = _chain_text(entry, field_type)
+    if text is not None:
+        return text
     if field_type == FieldType.TEXT:
         value = entry.value
-        if isinstance(value, (ChainNode, list)):
+        if isinstance(value, list):
             raw = _raw_text(entry)
-            if raw is not None:
-                return raw
-            if isinstance(value, ChainNode):
-                return " -> ".join(value.nodes)
-            return ", ".join(str(v) for v in value)
+            return raw if raw is not None else ", ".join(str(v) for v in value)
         return value
     if field_type == FieldType.CODE:
         return resolve_occurrence(entry, FieldType.CODE)
@@ -133,7 +150,7 @@ def projected_description(node: OntologyNode, template: Optional[TemplateNode]) 
     for entry in getattr(node, "entries", None) or []:
         if entry.name.lower() == "description":
             value = project_value(entry, types.get(entry.name, FieldType.TEXT))
-            return str(value) if value is not None else ""
+            return value_as_text(value) if value is not None else ""
     return node.description
 
 
@@ -151,6 +168,14 @@ def project_ontology(node: OntologyNode, template: Optional[TemplateNode]) -> On
     if definition and definition in fields:
         value = fields[definition]
         description = "\n\n".join(map(str, value)) if isinstance(value, list) else str(value)
+    # As ocorrencias tambem: exportadores leem `description` e os campos por elas.
+    types = _types(template)
+    texts = [_chain_text(entry, types.get(entry.name)) for entry in node.entries]
+    if any(text is not None for text in texts):
+        node = replace(node, entries=[
+            entry if text is None else replace(entry, value=text)
+            for entry, text in zip(node.entries, texts)
+        ])
     if fields == node.fields and description == node.description:
         return node
     return replace(node, fields=fields, description=description)

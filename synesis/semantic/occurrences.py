@@ -51,6 +51,7 @@ from synesis.ast.nodes import (
     SourceLocation,
     SourceNode,
     TemplateNode,
+    value_as_text,
 )
 
 # Nome do campo -> atributo do ItemNode que o transformer preenche por NOME.
@@ -171,8 +172,9 @@ def resolve_occurrence(entry: FieldEntry, field_type: Optional[FieldType]) -> An
     """Valor de UMA ocorrência interpretado pelo tipo do campo.
 
     CODE vira a lista de códigos daquela ocorrência (em qualquer escopo); CHAIN
-    vira ChainNode quando o texto é uma cadeia. Os demais tipos voltam como o
-    transformer os produziu.
+    vira ChainNode quando o texto é uma cadeia. Nos demais tipos, uma cadeia lida
+    pelo conteúdo (`A -> B`) volta ao texto escrito, e o resto volta como o
+    transformer produziu. Sem tipo declarado, nada muda.
     """
     value = entry.value
     file_path = entry.file or Path("<unknown>")
@@ -193,6 +195,8 @@ def resolve_occurrence(entry: FieldEntry, field_type: Optional[FieldType]) -> An
             if chain.nodes:
                 return chain
         return value
+    if field_type is not None and isinstance(value, ChainNode):
+        return value_as_text(value)
     return value
 
 
@@ -222,7 +226,7 @@ def _routed_item_value(item: ItemNode, name: str) -> Any:
     if attr is None or not occurrences:
         return None
     if attr == "quote":
-        texts = [str(entry.value) for entry in occurrences]
+        texts = [value_as_text(entry.value) for entry in occurrences]
         return texts[0] if len(texts) == 1 else texts
     if attr == "codes":
         codes: List[str] = []
@@ -236,9 +240,9 @@ def _routed_item_value(item: ItemNode, name: str) -> Any:
         notes: List[str] = []
         for entry in occurrences:
             if isinstance(entry.value, list):
-                notes.extend(str(note) for note in entry.value)
+                notes.extend(value_as_text(note) for note in entry.value)
             else:
-                notes.append(str(entry.value))
+                notes.append(value_as_text(entry.value))
         return notes
     # Sem nenhuma cadeia válida (ex.: texto sem seta), o nome conta como não
     # escrito, como no transformer, que não põe nada em `item.chains`.
