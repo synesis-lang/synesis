@@ -112,7 +112,9 @@ def test_triples_and_okf_point_to_the_same_id():
     assert ids(result) == {"one": "s1.q7k2"}
     triples = result.to_json_dict()["indices"]["triples"]
     assert [t["source_item"] for t in triples] == ["s1.q7k2"]
-    assert '<a id="s1.q7k2"></a>' in "\n".join(result.to_okf_files().values())
+    okf = "\n".join(result.to_okf_files().values())
+    assert '<a id="s1.q7k2"></a>' in okf
+    assert "[s1.q7k2](/sources/s1.md#s1.q7k2)" in okf  # o link da pagina do conceito
 
 
 # --- E180: rotulo repetido -----------------------------------------------------------
