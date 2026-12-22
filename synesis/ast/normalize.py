@@ -9,6 +9,7 @@ Proposito:
 Funcoes:
     - normalize_code: colapsa whitespace e converte para lowercase
     - normalize_bibref: remove @ e converte para lowercase
+    - normalize_item_label: converte para lowercase o rotulo de `ITEM @ref AS rotulo`
     - normalize_label: casefold + remocao de acento, para comparar rotulos
 
 Uso:
@@ -59,6 +60,20 @@ def normalize_bibref(bibref: str) -> str:
         Bibref normalizada (ex: "smith2024")
     """
     return bibref.lstrip("@").strip().lower()
+
+
+def normalize_item_label(label: str) -> str:
+    """Normaliza o rotulo de um ITEM (`ITEM @ref AS rotulo`) para lowercase.
+
+    Mesma regra da bibref: `Q7K2` e `q7k2` sao o mesmo rotulo.
+
+    Args:
+        label: Rotulo como escrito (ex: "Q7K2")
+
+    Returns:
+        Rotulo normalizado (ex: "q7k2")
+    """
+    return label.strip().lower()
 
 
 def normalize_label(label: str) -> str:

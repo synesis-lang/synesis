@@ -327,6 +327,10 @@ ITEM @smith2024
 END ITEM
 ```
 
+In the JSON export, an ITEM is identified by its position in the source (`smith2024_item0001`). To keep the same
+id when other ITEMs are inserted or moved, give it an ITEM label: `ITEM @smith2024 AS q7k2` becomes
+`smith2024.q7k2`.
+
 ### `ontology.syno` — controlled vocabulary
 ```synesis
 ONTOLOGY Social_Cohesion

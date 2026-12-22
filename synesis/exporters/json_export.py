@@ -50,7 +50,7 @@ from synesis.ast.nodes import (
     SourceNode,
     TemplateNode,
 )
-from synesis.ast.normalize import normalize_code
+from synesis.ast.normalize import normalize_code, normalize_item_label
 from synesis.exporters._helpers import (
     _get_field_names_for_scope,
     _get_field_names_for_scope_and_types,
@@ -274,7 +274,7 @@ def _build_triples_index(
 
     for bibref, source in linked.sources.items():
         for index, item in enumerate(source.items, start=1):
-            item_id = _format_item_id(bibref, index)
+            item_id = _format_item_id(bibref, index, item.label)
 
             for chain, qualified in item_chains(item, template, has_relations):
                 for from_code, relation, to_code in chain.to_triples(qualified):
@@ -597,7 +597,7 @@ def _build_corpus_item(
     Mudanca em relacao a v2.0: sem source_metadata (usar source_ref -> bibliography).
     """
     location = item.location
-    item_id = _format_item_id(source.bibref, index)
+    item_id = _format_item_id(source.bibref, index, item.label)
     return {
         "id": item_id,
         "source_ref": source.bibref,
@@ -838,9 +838,16 @@ def _normalize_bibref(bibref: str) -> str:
     return bibref.lstrip("@").strip().lower()
 
 
-def _format_item_id(bibref: str, index: int) -> str:
+def _format_item_id(bibref: str, index: int, label: Optional[str] = None) -> str:
+    """Id do ITEM nas exportacoes: `fonte.rotulo` com AS, `fonte_itemNNNN` (posicao) sem.
+
+    O ponto nao existe em bibref nem em rotulo, entao um id com rotulo nunca coincide
+    com um id por posicao nem com o rotulo de outra fonte.
+    """
     source = _normalize_bibref(bibref)
     source = re.sub(r"\s+", "", source)
+    if label is not None:
+        return f"{source}.{normalize_item_label(label)}"
     return f"{source}_item{index:0{_ITEM_INDEX_WIDTH}d}"
 
 
