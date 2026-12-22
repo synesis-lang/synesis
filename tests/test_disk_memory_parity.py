@@ -218,3 +218,45 @@ def test_commented_dataset_include_is_ignored(tmp_path):
     disk = SynesisCompiler(synp).compile()
     mem = read_project(synp).load()
     assert disk.success and mem.success
+
+
+# --- 2026-12-21: erro de sintaxe num arquivo incluído -----------------------------------------
+# Um template com erro de sintaxe era relatado como "template não encontrado" (E064), e
+# `read_project(p).load()` levantava SynesisSyntaxError em vez de devolver o diagnóstico.
+
+
+def _template_with_end_line() -> str:
+    # Uma linha de GUIDELINES iniciada por `End` é lida como fim de bloco: erro de sintaxe.
+    return TEMPLATE.replace(
+        "FIELD code TYPE CODE\n    SCOPE ITEM\nEND FIELD\n",
+        "FIELD code TYPE CODE\n    SCOPE ITEM\n    GUIDELINES\n        End with the period.\n"
+        "    END GUIDELINES\nEND FIELD\n")
+
+
+def test_template_syntax_error_is_e076_not_template_not_found(tmp_path):
+    synp = _project(tmp_path, BASE, template=_template_with_end_line())
+    disk = SynesisCompiler(synp).compile()
+    assert "UnreadableIncludedFile" in _codes(disk)
+    assert "MissingTemplateFile" not in _codes(disk)
+    err = next(e for e in disk.validation_result.errors if type(e).__name__ == "UnreadableIncludedFile")
+    assert err.filename == "t.synt" and err.location.line > 1      # at the error, not at the .synp
+
+
+def test_template_syntax_error_is_a_diagnostic_in_memory_like_on_disk(tmp_path):
+    synp = _project(tmp_path, BASE, template=_template_with_end_line())
+    mem = read_project(synp).load()                                 # no exception
+    assert not mem.success
+    errors = [e for e in mem.validation_result.errors if type(e).__name__ == "UnreadableIncludedFile"]
+    assert [e.filename for e in errors] == ["t.synt"]               # reported once
+    assert "MissingTemplateFile" not in _codes(mem)
+
+
+def test_annotation_syntax_error_is_a_diagnostic_in_memory_like_on_disk(tmp_path):
+    bad = "ITEM @a1\n    code: water\n  END ITEM\nEND foo\n"
+    synp = _project(tmp_path, BASE, annotations=bad)
+    disk = SynesisCompiler(synp).compile()
+    mem = read_project(synp).load()                                 # no exception
+    assert "UnreadableIncludedFile" in _codes(disk)
+    assert "UnreadableIncludedFile" in _codes(mem) and not mem.success
+    with pytest.raises(synesis.api.SynesisSyntaxError):             # the string API keeps raising
+        synesis.load(project_content=BASE, template_content=TEMPLATE, annotation_contents={"a.syn": bad})

@@ -657,16 +657,29 @@ class ProjectFiles:
                 success=False, linked_project=None,
                 validation_result=_copy_validation(self.validation_result),
             )
-        result = load(
-            project_content=self.project_content,
-            template_content=self.template_content,
-            annotation_contents=(self.annotation_contents or None) if annotations else None,
-            ontology_contents=(self.ontology_contents or None) if ontologies else None,
-            bibliography_contents=self.bibliography_contents,
-            project_filename=self.project_path.name,
-            template_filename=self.template_label,
-            **{"dataset_index": self.dataset_index, **kwargs},
-        )
+        try:
+            result = load(
+                project_content=self.project_content,
+                template_content=self.template_content,
+                annotation_contents=(self.annotation_contents or None) if annotations else None,
+                ontology_contents=(self.ontology_contents or None) if ontologies else None,
+                bibliography_contents=self.bibliography_contents,
+                project_filename=self.project_path.name,
+                template_filename=self.template_label,
+                **{"dataset_index": self.dataset_index, **kwargs},
+            )
+        except SynesisSyntaxError as exc:
+            # As in `synesis compile`: a syntax error in an included file is a diagnostic
+            # (erro 76, at the error's position), not an exception. `load()` itself still raises.
+            merged = _copy_validation(self.validation_result)
+            location = exc.location or SourceLocation(self.project_path, 1, 1)
+            filename = Path(str(location.file)).name
+            # The read may have reported this file already (the template, via _safe_load_template).
+            if not any(isinstance(e, UnreadableIncludedFile) and e.filename == filename
+                       for e in merged.errors):
+                merged.add(UnreadableIncludedFile(location=location, filename=filename,
+                                                  reason=exc.message))
+            return MemoryCompilationResult(success=False, linked_project=None, validation_result=merged)
         merged = _copy_validation(self.validation_result)
         _merge_validation(merged, result.validation_result)
         result.validation_result = merged

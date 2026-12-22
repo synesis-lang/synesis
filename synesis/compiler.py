@@ -740,11 +740,20 @@ class SynesisCompiler:
             return None, result
         try:
             return load_template(resolution.path), result
-        except Exception:
-            result.add(MissingTemplateFile(
-                location=project.location,
-                template_path=str(project.template_path),
-                project_file=self.project_path.name,
+        except SynesisSyntaxError as exc:
+            # The file exists: a syntax error is not "template not found" (E064). Erro 76, at
+            # the position of the error in the template.
+            result.add(UnreadableIncludedFile(
+                location=exc.location or SourceLocation(resolution.path, 1, 1),
+                filename=resolution.path.name,
+                reason=exc.message,
+            ))
+            return None, result
+        except (OSError, UnicodeDecodeError) as exc:
+            result.add(UnreadableIncludedFile(
+                location=SourceLocation(resolution.path, 1, 1),
+                filename=resolution.path.name,
+                reason=str(exc),
             ))
             return None, result
 
