@@ -8,6 +8,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-12-21
+
+Values of `ON BIBLIOGRAPHY` and `ON DATASET` fields now come only from outside (SEP-0005). Anyone whose project
+writes such a value in a SOURCE block should read **Changed** first: that project stops compiling (E300).
+
+### Changed (SEP-0005, accepted 2026-12-21) — a project that compiles today may stop compiling
+- A field declared `ON BIBLIOGRAPHY` or `ON DATASET` takes its value **only** from the `.bib` entry or the
+  TOML record. A value written for it in a SOURCE block is now **E300** (`ExternalFieldWritten`), at the line
+  of the field, even when it equals the external value. Before, it was accepted silently, and most consumers
+  preferred it to the external value (JSON `bibliography` and `dataset`, CSV, XLS, OKF), while the link
+  step between projects preferred the external one.
+- E079 and E085 are no longer satisfied by a value written in the SOURCE block.
+- All consumers read external fields only from outside. In the JSON, a dataset field no longer appears in
+  `bibliography`. A project that writes no external value gives the same diagnostics and outputs.
+- Fix: delete the line; if the written value was the right one, put it in the `.bib` entry or the record.
+- Diagnostic codes 300–304 are reserved for SEP-0005.
+
+### Changed
+- Two concepts with the same `description` containing `->` now get the W071 warning, as any other repeated
+  description does. `compile --strict` fails on warnings, so a project in this situation stops passing.
+
 ### Fixed
 - `->` in a text field still came out wrong in places that the 0.18.0 correction did not reach, with no error or
   warning. The exports got the internal form of the parser (`ChainNode(nodes=['Menu A', 'B'], ...`), in the JSON
@@ -17,10 +38,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `parent` and `is_a` of any type except CHAIN and CODE; and any text field in the OKF export and in
   `EXPORT ALPACA` with `MAP`. The text now comes out as
   written. The hierarchy that `parent` and `is_a` give by name does not change.
-
-### Changed
-- Two concepts with the same `description` containing `->` now get the W071 warning, as any other repeated
-  description does. `compile --strict` fails on warnings, so a project in this situation stops passing.
+- A template with a syntax error was reported as **"Template not found"** (E064), although the file
+  exists. It is now **E076** (file found but not readable), at the line and column of the error in
+  the template. A missing template is still E064.
+- `read_project(path).load()` raised `SynesisSyntaxError` when an included file (template or
+  annotations) had a syntax error. It now returns the same diagnostic as `synesis compile` (E076, at
+  the error's position), as `read_project` documents. `synesis.load()` on strings still raises.
 
 ## [0.18.0] - 2026-12-15
 
@@ -2177,6 +2200,8 @@ ou troque o tipo para `ORDERED` se a ordem for intencional.
 [0.4.3]: https://github.com/synesis-lang/synesis/releases/tag/v0.4.3
 [0.4.2]: https://github.com/synesis-lang/synesis/releases/tag/v0.4.2
 [0.4.1]: https://github.com/synesis-lang/synesis/releases/tag/v0.4.1
+[0.19.0]: https://github.com/synesis-lang/synesis/releases/tag/v0.19.0
+[0.18.0]: https://github.com/synesis-lang/synesis/releases/tag/v0.18.0
 [0.17.1]: https://github.com/synesis-lang/synesis/releases/tag/v0.17.1
 [0.17.0]: https://github.com/synesis-lang/synesis/releases/tag/v0.17.0
 [0.4.0]: https://github.com/synesis-lang/synesis/releases/tag/v0.4.0
