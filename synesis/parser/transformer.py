@@ -52,6 +52,7 @@ from synesis.ast.nodes import (
     Scope,
     SourceLocation,
     SourceNode,
+    value_as_text,
 )
 from synesis.parser.lexer import SynesisSyntaxError
 
@@ -957,7 +958,7 @@ class SynesisTransformer(Transformer):
             field_names.append(name)
             lname = name.lower()
             if lname in {"quote", "quotation"}:
-                quote = str(value)
+                quote = value_as_text(value)
                 continue
             if lname in {"code", "codes"}:
                 if isinstance(value, CodeListValue):
@@ -971,9 +972,9 @@ class SynesisTransformer(Transformer):
                 continue
             if lname in {"note", "notes", "memo", "memos"}:
                 if isinstance(value, list):
-                    notes.extend([str(v) for v in value])
+                    notes.extend([value_as_text(v) for v in value])
                 else:
-                    notes.append(str(value))
+                    notes.append(value_as_text(value))
                 continue
             if lname in {"chain", "chains"}:
                 if isinstance(value, list):
@@ -1029,7 +1030,7 @@ class SynesisTransformer(Transformer):
             field_names.append(name)
             lname = name.lower()
             if lname == "description":
-                description = str(value)
+                description = value_as_text(value)
                 continue
             if lname in {"parent", "parents", "is_a", "isa"}:
                 if isinstance(value, list):

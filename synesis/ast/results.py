@@ -1891,6 +1891,41 @@ class MissingDatasetValue(ValidationError):
 
 
 @dataclass(frozen=True)
+class ExternalFieldWritten(ValidationError):
+    """Campo ON BIBLIOGRAPHY / ON DATASET com valor escrito no bloco SOURCE. (erro 300, SEP-0005)
+
+    O valor de um campo externo vem só do .bib ou do registro TOML; uma linha no
+    SOURCE contradiz a declaração do template, mesmo vazia ou igual ao valor externo.
+    """
+
+    field_name: str
+    bibref: str
+    origin: str          # "bibliography" | "dataset"
+    dataset_path: str = ""
+    CODE: ClassVar[str] = "SYNESIS_E300"
+
+    def _where(self) -> str:
+        if self.origin == "dataset":
+            return (f"the TOML record of `{self.bibref}`, at the path `{self.dataset_path}`",
+                    f"ON DATASET \"{self.dataset_path}\"", "edit the record")
+        return (f"the `.bib` entry of `{self.bibref}`", "ON BIBLIOGRAPHY", "edit the `.bib` entry")
+
+    def to_diagnostic(self) -> str:
+        source, modifier, fix = self._where()
+        return (
+            f"The field `{self.field_name}` comes from outside the annotations ({modifier}):\n"
+            f"  its value is read from {source},\n"
+            f"  not written in the SOURCE block.\n"
+            f"  Remove this line; to change the value, {fix}."
+        )
+
+    def to_cli_line(self) -> str:
+        _source, modifier, fix = self._where()
+        return (f"Field `{self.field_name}` ({modifier}) is written in the SOURCE block of "
+                f"`{self.bibref}` — remove the line; to change the value, {fix}")
+
+
+@dataclass(frozen=True)
 class ExternalReferenceDeclared(ValidationError):
     """INFO: projeto declara REFERS TO — referencia externa nao resolvida isolada. (info 80)
 

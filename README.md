@@ -402,7 +402,7 @@ that eases the integration among them.
 
 | Package | Latest | Requires synesis | Python |
 |---|---|---|---|
-| synesis | 0.18.0 | — | ≥ 3.10 |
+| synesis | 0.19.0 | — | ≥ 3.10 |
 | synesis-coder | 0.17.0 | ≥ 0.18.0 | ≥ 3.10 |
 | synesis-lsp | 0.25.1 | ≥ 0.16.0 | ≥ 3.10 |
 | synesis-graph | 0.13.1 | ≥ 0.16.0 | ≥ 3.10 |

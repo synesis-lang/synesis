@@ -35,6 +35,7 @@ from typing import Any, Dict, List, Optional, Tuple, Union
 
 from synesis.ast.nodes import (
     ChainNode,
+    FieldEntry,
     FieldSpec,
     FieldType,
     ItemNode,
@@ -56,6 +57,7 @@ from synesis.ast.results import (
     DuplicateCodeInField,
     DuplicateIdentityValue,
     EmptyItemBlock,
+    ExternalFieldWritten,
     ExternalReferenceDeclared,
     ForbiddenFieldPresent,
     InvalidChainRelation,
@@ -233,6 +235,7 @@ class SemanticValidator:
         self._validate_bibref(node.bibref, node.location, result)
         self._validate_declared_fields(list(node.fields.keys()), Scope.SOURCE, node.location, result)
         self._validate_fields(node, Scope.SOURCE, result)
+        self._validate_external_fields_not_written(node, result)
         bundle_result = self.validate_bundle(node, Scope.SOURCE)
         result.errors.extend(bundle_result.errors)
         result.warnings.extend(bundle_result.warnings)
@@ -242,6 +245,36 @@ class SemanticValidator:
         result.warnings.extend(opt_bundle_result.warnings)
         result.info.extend(opt_bundle_result.info)
         return result
+
+    def _validate_external_fields_not_written(self, node: SourceNode, result: ValidationResult) -> None:
+        """Erro 300 (SEP-0005): campo ON BIBLIOGRAPHY / ON DATASET escrito no bloco SOURCE.
+
+        O valor de um campo externo vem so do .bib ou do registro TOML. Qualquer linha
+        do campo no SOURCE e erro, mesmo vazia ou igual ao valor externo: uma por
+        ocorrencia escrita, na linha do campo. Segue a origem declarada no template
+        (tipo do valor), nunca o nome do campo.
+        """
+        if not self.template:
+            return
+        occurrences = node.entries or [
+            # Nos sem `entries` (construidos a mao, sem o transformer): um por campo, no bloco.
+            FieldEntry(name=name, value=value, file=node.location.file if node.location else Path("<unknown>"),
+                       line=node.location.line if node.location else 1,
+                       column=node.location.column if node.location else 1)
+            for name, value in node.fields.items()
+        ]
+        for entry in occurrences:
+            spec = self.template.field_specs.get(entry.name)
+            origin = getattr(spec, "value_origin", "document") if spec is not None else "document"
+            if origin not in ("bibliography", "dataset"):
+                continue
+            result.add(ExternalFieldWritten(
+                location=entry.location,
+                field_name=entry.name,
+                bibref=node.bibref,
+                origin=origin,
+                dataset_path=getattr(spec, "dataset_path", None) or "",
+            ))
 
     def validate_identity_uniqueness(self, sources: List[SourceNode]) -> ValidationResult:
         """Erro 77: unicidade dos campos IDENTIFIES (chave primaria de entidade).
@@ -336,9 +369,8 @@ class SemanticValidator:
             key = source.bibref.lstrip("@")
             entry = find_bibref(self.bibliography, key) if self.bibliography else None
             for field_name in bib_fields:
-                # valor pode vir do .bib OU ja estar no proprio SOURCE
-                if self._has_value(source.fields.get(field_name)):
-                    continue
+                # O valor vem so do .bib (SEP-0005): um valor escrito no SOURCE e E300
+                # e nao satisfaz este requisito.
                 bib_val = entry.get(field_name) if entry else None
                 if not self._has_value(bib_val):
                     result.add(MissingBibliographyValue(
@@ -354,8 +386,8 @@ class SemanticValidator:
         """Erro 85: campo REQUIRED ... ON DATASET sem valor no registro TOML.
 
         Espelha validate_bibliography_values, mas a fonte e o dataset TOML: o
-        valor vem de resolve_path(registro, spec.dataset_path). Tolera valor ja
-        presente no bloco SOURCE (compilacao ja checou conflito).
+        valor vem de resolve_path(registro, spec.dataset_path), nunca do bloco
+        SOURCE (SEP-0005; o valor escrito la e E300).
         """
         from synesis.parser.dataset_loader import find_record, resolve_path
 
@@ -380,9 +412,8 @@ class SemanticValidator:
             key = source.bibref.lstrip("@")
             record = find_record(self.dataset, key) if self.dataset else None
             for field_name, spec in ds_fields:
-                # valor pode vir do dataset OU ja estar no proprio SOURCE
-                if self._has_value(source.fields.get(field_name)):
-                    continue
+                # O valor vem so do registro (SEP-0005): um valor escrito no SOURCE e
+                # E300 e nao satisfaz este requisito.
                 ds_val = (
                     resolve_path(record, spec.dataset_path)
                     if record is not None and spec.dataset_path

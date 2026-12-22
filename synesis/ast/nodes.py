@@ -191,6 +191,16 @@ class ChainNode:
         }
 
 
+def value_as_text(value: Any) -> str:
+    """Valor de um campo de texto como foi escrito.
+
+    Sem o template, `A -> B` e lido como cadeia em qualquer campo. Onde o campo e
+    de texto, a cadeia volta ao que foi escrito; `str()` daria a representacao
+    interna do ChainNode.
+    """
+    return value.as_text() if isinstance(value, ChainNode) else str(value)
+
+
 @dataclass
 class IncludeNode:
     include_type: str

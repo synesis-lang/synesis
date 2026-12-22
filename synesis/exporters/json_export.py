@@ -121,11 +121,20 @@ def _build_bibliography_section(
     else:
         source_field_names = None
 
+    # Campos externos (ON BIBLIOGRAPHY / ON DATASET) nao vem do bloco SOURCE (SEP-0005):
+    # os da bibliografia ja estao na entrada .bib acima; os do dataset vao na secao `dataset`.
+    external = {
+        name for name, spec in (template.field_specs.items() if template else [])
+        if getattr(spec, "value_origin", "document") != "document"
+    }
+
     for bibref, source in linked.sources.items():
         norm_bibref = _normalize_bibref(bibref)
         entry = result.setdefault(norm_bibref, {})
         if source_field_names is not None:
             for name in source_field_names:
+                if name in external:
+                    continue
                 val = _clean_value(source.fields.get(name))
                 if val is not None:
                     entry[name] = val
@@ -175,10 +184,8 @@ def _build_dataset_section(
             continue
         entry: Dict[str, Any] = {}
         for name, spec in ds_specs:
-            # valor ja no SOURCE prevalece (tolerancia igual ao bibliography)
-            raw = source.fields.get(name)
-            if raw is None and spec.dataset_path:
-                raw = resolve_path(record, spec.dataset_path)
+            # So o registro (SEP-0005; valor escrito no SOURCE e E300).
+            raw = resolve_path(record, spec.dataset_path) if spec.dataset_path else None
             val = _clean_value(raw)
             if val is not None:
                 entry[name] = val
