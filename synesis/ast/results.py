@@ -1495,15 +1495,15 @@ class DuplicateItemLabel(ValidationError):
         same_file = self.first_location.file == self.location.file
         where = "" if same_file else f"in `{self.first_location.file}`, "
         return (
-            f"The label `{self.label}` is already used by another ITEM of `@{self.bibref}`\n"
+            f"The ITEM label `{self.label}` is already used by another ITEM of `@{self.bibref}`\n"
             f"  ({where}line {self.first_location.line}).\n"
-            f"  The label identifies the ITEM within its source, so each one is used once.\n"
-            f"  Give one of the two ITEMs another label, or remove its `AS`."
+            f"  An ITEM label identifies the ITEM within its source, so each one is used once.\n"
+            f"  Give one of the two another ITEM label, or remove its `AS`."
         )
 
     def to_cli_line(self) -> str:
         first = f"{self.first_location.file.name}:{self.first_location.line}"
-        return f"Label `{self.label}` duplicated in the ITEMs of `@{self.bibref}` (first in {first})"
+        return f"ITEM label `{self.label}` duplicated in `@{self.bibref}` (first in {first})"
 
 
 @dataclass(frozen=True)

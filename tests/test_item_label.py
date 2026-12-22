@@ -3,18 +3,20 @@
 Sem rotulo, o id do ITEM nas exportacoes e a sua posicao na fonte, e inserir um
 ITEM muda o id dos seguintes. Com rotulo, o id vem do rotulo e nao depende da
 posicao. Cobre: o id, a estabilidade, o rotulo repetido (E180), o que a sintaxe
-aceita e o que nao muda para quem nao usa AS.
+aceita, o rotulo junto com as regras da 0.19.0 (E300 e E076) e o que nao muda para
+quem nao usa AS. SEP-0004.
 """
 
 from __future__ import annotations
 
 import json
+from pathlib import Path
 
 import pytest
 from click.testing import CliRunner
 
 import synesis
-from synesis import lex_tokens
+from synesis import SynesisCompiler, lex_tokens, read_project
 from synesis.cli import main
 from synesis.lsp_adapter import ValidationContext, validate_single_file
 from synesis.parser.lexer import SynesisSyntaxError
@@ -124,8 +126,8 @@ def test_repeated_label_in_the_same_source_is_an_error():
     assert not result.success
     [error] = duplicates(result)
     assert (error.location.line, error.first_location.line) == (8, 4)
-    assert "already used by another ITEM of `@s1`" in error.to_diagnostic()
-    assert "`q7k2`" in error.to_cli_line()
+    assert "The ITEM label `q7k2` is already used by another ITEM of `@s1`" in error.to_diagnostic()
+    assert error.to_cli_line() == "ITEM label `q7k2` duplicated in `@s1` (first in f0.syn:4)"
 
 
 def test_repeated_label_in_another_file_is_an_error():
@@ -164,7 +166,7 @@ def test_command_line_with_one_file_per_item(tmp_path):
     (tmp_path / "a4.syn").write_text(item("again", "AS k0"), encoding="utf-8")
     result = CliRunner().invoke(main, args)
     assert result.exit_code != 0
-    assert "Label `k0` duplicated" in result.output
+    assert "ITEM label `k0` duplicated" in result.output
 
 
 def test_label_ignores_case_like_the_bibref():
@@ -201,8 +203,43 @@ def test_source_takes_no_label():
 
 
 def test_missing_label_is_named_in_the_message():
-    with pytest.raises(SynesisSyntaxError, match="Expected: item label"):
+    with pytest.raises(SynesisSyntaxError, match="Expected: ITEM label"):
         synesis.compile_string(item("one", "AS"), "f.syn")
+
+
+# --- junto com as regras da 0.19.0 ----------------------------------------------------
+
+def write_project(folder, year_line: str = "", second: str = "") -> Path:
+    """Projeto em disco com um campo do SOURCE que vem do .bib (SEP-0005)."""
+    year = "SOURCE FIELDS\n    REQUIRED year ON BIBLIOGRAPHY\nEND SOURCE FIELDS\n\n"
+    template = TEMPLATE.replace("TEMPLATE t\n\n", "TEMPLATE t\n\n" + year)
+    template += "\nFIELD year TYPE TEXT\n    SCOPE SOURCE\nEND FIELD\n"
+    first = f"SOURCE @s1\n{year_line}END SOURCE\n\n" + item("A -> B", "AS q7k2")
+    files = {"p.synp": PROJECT, "t.synt": template, "r.bib": BIB, "a.syn": first, "b.syn": second or item("two")}
+    for name, text in files.items():
+        (folder / name).write_text(text, encoding="utf-8")
+    return folder / "p.synp"
+
+
+def test_label_with_a_source_value_that_comes_from_the_bibliography(tmp_path):
+    data = read_project(write_project(tmp_path)).load().to_json_dict()
+    assert {c["data"]["quote"]: c["id"] for c in data["corpus"]} == {"A -> B": "s1.q7k2", "two": "s1_item0002"}
+    assert data["bibliography"]["s1"]["year"] == "2024"
+
+
+def test_repeated_label_and_written_external_value_are_both_reported(tmp_path):
+    path = write_project(tmp_path, "    year: 1999\n", item("two", "AS q7k2"))
+    for result in (SynesisCompiler(path).compile(), read_project(path).load()):
+        found = {(e.CODE, e.location.file.name, e.location.line) for e in result.validation_result.errors}
+        assert found == {("SYNESIS_E300", "a.syn", 2), ("SYNESIS_E180", "b.syn", 1)}
+
+
+def test_wrong_label_in_an_included_file_is_e076_at_its_position(tmp_path):
+    path = write_project(tmp_path, second=item("two", "AS"))
+    for result in (SynesisCompiler(path).compile(), read_project(path).load()):
+        [error] = [e for e in result.validation_result.errors if e.CODE == "SYNESIS_E076"]
+        assert (error.filename, error.location.line, error.location.column) == ("b.syn", 1, 12)
+        assert "Expected: ITEM label" in error.reason
 
 
 # --- o que nao muda ------------------------------------------------------------------
