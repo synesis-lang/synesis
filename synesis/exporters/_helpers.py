@@ -75,16 +75,15 @@ def _get_source_field_value(
     exportadores tabulares faziam — devolve vazio para esses campos, embora o
     compilador, o validador e o link step os resolvam corretamente.
 
-    Espelha `_resolve_field_values` de semantic/link_step.py. Em ambos, o valor
-    ja presente no bloco SOURCE prevalece (a compilacao ja checou conflito).
-    Sem template/fonte externa, degrada para o comportamento anterior.
+    Espelha `_resolve_field_values` de semantic/link_step.py. Em ambos, um campo
+    externo e lido so de fora (SEP-0005): um valor escrito no bloco SOURCE e E300 e
+    nunca e usado. Campos com origem no documento vem do bloco SOURCE.
     """
-    in_source = source.fields.get(name)
-    if in_source is not None:
-        return in_source
-
     spec = template.field_specs.get(name) if template else None
     origin = getattr(spec, "value_origin", "document") if spec is not None else "document"
+    if origin == "document":
+        in_source = source.fields.get(name)
+        return "" if in_source is None else in_source
 
     if origin == "bibliography" and bibliography:
         from synesis.parser.bib_loader import find_bibref

@@ -85,20 +85,17 @@ def _resolve_field_values(member: "Member", bibref: str, field_name: str) -> Lis
     origin = getattr(spec, "value_origin", "document") if spec is not None else "document"
     source = member.sources.get(bibref)
     if origin == "bibliography":
+        # Campo externo: so o .bib (SEP-0005; valor escrito no SOURCE e E300).
         entry = find_bibref(member.bibliography, bibref.lstrip("@"))
         raw = entry.get(field_name) if entry else None
-        if raw is None and source is not None:
-            # tolera valor tambem presente no SOURCE (compilacao ja checou conflito)
-            raw = source.fields.get(field_name)
         return _values_of(raw)
     if origin == "dataset":
         from synesis.parser.dataset_loader import find_record, resolve_path
 
         record = find_record(member.dataset, bibref.lstrip("@")) if member.dataset else None
         path = getattr(spec, "dataset_path", None)
+        # Campo externo: so o registro (SEP-0005; valor escrito no SOURCE e E300).
         raw = resolve_path(record, path) if record is not None and path else None
-        if raw is None and source is not None:
-            raw = source.fields.get(field_name)
         return _values_of(raw)
     if source is None:
         return []

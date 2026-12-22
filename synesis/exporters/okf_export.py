@@ -274,10 +274,9 @@ class _Builder:
         return [tuple(b) for b in bundles]
 
     def _occurrences(self, scope: Scope, node: Any, name: str, spec: FieldSpec) -> List[Any]:
-        values = field_occurrences(node, name, self.t)
-        if values or scope != Scope.SOURCE or spec.value_origin == "document":
-            return values
-        # ON BIBLIOGRAPHY / ON DATASET: o valor mora fora do bloco SOURCE.
+        if scope != Scope.SOURCE or spec.value_origin == "document":
+            return field_occurrences(node, name, self.t)
+        # ON BIBLIOGRAPHY / ON DATASET: o valor mora so fora do bloco SOURCE (SEP-0005).
         external = _get_source_field_value(node, name, self.t, self.bib, self.dataset)
         return [external] if external not in (None, "", []) else []
 
