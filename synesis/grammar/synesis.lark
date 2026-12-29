@@ -98,6 +98,11 @@ KW_ON.5: /on(?![\p{L}\p{N}_-])/i
 KW_DATASET.5: /dataset(?![\p{L}\p{N}_-])/i
 KW_CONTEXT.5: /context(?![\p{L}\p{N}_-])/i
 KW_FROM.5: /from(?![\p{L}\p{N}_-])/i
+// AS: rotulo do ITEM (`ITEM @ref AS rotulo`). Prioridade 0, e nao 5: o parser so
+// aceita AS depois do BIBREF de um ITEM, e ali nada compete com ele. Com 5, o
+// lex_tokens() (sem contexto) leria como palavra-chave o "As" que abre uma linha
+// de texto em portugues ("As entrevistadas disseram...").
+KW_AS.0: /as(?![\p{L}\p{N}_-])/i
 
 // ============================================
 // BLOCO PROJECT
@@ -156,7 +161,8 @@ COLON: ":"
 // ============================================
 
 source_block: KW_SOURCE BIBREF NEWLINE (_INDENT (field_entry | NEWLINE)* _DEDENT)? KW_END KW_SOURCE
-item_block: KW_ITEM BIBREF NEWLINE (_INDENT (field_entry | NEWLINE)* _DEDENT)? KW_END KW_ITEM
+// AS <rotulo>: identidade do ITEM dentro da sua fonte, independente da posicao.
+item_block: KW_ITEM BIBREF (KW_AS ITEM_LABEL)? NEWLINE (_INDENT (field_entry | NEWLINE)* _DEDENT)? KW_END KW_ITEM
 ontology_block: KW_ONTOLOGY concept_name NEWLINE (_INDENT (field_entry | NEWLINE)* _DEDENT)? KW_END KW_ONTOLOGY
 
 concept_name: CONCEPT_NAME
@@ -275,6 +281,9 @@ chain_expr: CHAIN_ELEMENT ("->" CHAIN_ELEMENT)+
 // A SOURCE e uma unidade de evidencia generica; o identificador nao precisa
 // corresponder a uma chave BibTeX iniciada por letra.
 BIBREF: "@" /[a-zA-Z0-9][a-zA-Z0-9_-]*/
+
+// Rotulo do ITEM: mesmo alfabeto do BIBREF, sem o "@".
+ITEM_LABEL.0: /[a-zA-Z0-9][a-zA-Z0-9_-]*/
 
 // Permite espaços em conceitos até encontrar ->
 CHAIN_ELEMENT.2: /[\p{L}_](?:(?!->)[\p{L}\p{N}_\- ])*/u

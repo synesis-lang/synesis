@@ -410,12 +410,14 @@ class ItemNode:
     field_names: List[str] = field(default_factory=list)
     location: Optional[SourceLocation] = None
     entries: List[FieldEntry] = field(default_factory=list)
+    # Rotulo de `ITEM @ref AS rotulo`, como escrito; None quando o ITEM nao tem.
+    label: Optional[str] = None
 
     def note_chain_pairs(self) -> List[Tuple[str, ChainNode]]:
         return list(zip(self.notes, self.chains))
 
     def to_dict(self) -> Dict[str, Any]:
-        return {
+        data: Dict[str, Any] = {
             "bibref": self.bibref,
             "quote": self.quote,
             "codes": self.codes,
@@ -424,6 +426,9 @@ class ItemNode:
             "extra_fields": self.extra_fields,
             "location": self.location.to_dict() if self.location else None,
         }
+        if self.label is not None:
+            data["label"] = self.label
+        return data
 
 
 @dataclass

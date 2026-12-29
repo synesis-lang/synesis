@@ -295,7 +295,7 @@ class _Builder:
                     for value in self._occurrences(Scope.SOURCE, source, name, spec):
                         self.topic_values.setdefault((name, str(value)), set())
             for index, item in enumerate(source.items, start=1):
-                item_id = _format_item_id(source.bibref, index)
+                item_id = _format_item_id(source.bibref, index, item.label)
                 for name, spec in self._fields(Scope.ITEM):
                     for value in field_occurrences(item, name, self.t):
                         if spec.type == FieldType.CODE:
@@ -599,7 +599,7 @@ class _Builder:
             }
             doc = [f"# {md_literal(title)}", ""] + body
             for index, item in enumerate(source.items, start=1):
-                item_id = _format_item_id(source.bibref, index)
+                item_id = _format_item_id(source.bibref, index, item.label)
                 item_body, _ = self._render_block(Scope.ITEM, item)
                 origin = f"{item.location.file.name}:{item.location.line}" if item.location else "?"
                 doc += [f'<a id="{item_id}"></a>', f"## ITEM {index}", ""] + item_body

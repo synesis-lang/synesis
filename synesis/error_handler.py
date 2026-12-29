@@ -520,6 +520,7 @@ Full example:
             "STRING": "quoted text",
             "NUMBER": "number",
             "BIBREF": "reference @...",
+            "ITEM_LABEL": "ITEM label",
             "CHAIN_ELEMENT": "chain element",
             "CODE_ELEMENT": "code",
             "_INDENT": "indentation",

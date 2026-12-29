@@ -938,6 +938,9 @@ class SynesisTransformer(Transformer):
         field_line_tokens: Dict[str, List[List[Any]]] = {}
         field_names: List[str] = []
         entries: List[FieldEntry] = []
+        label = next(
+            (str(c) for c in items if isinstance(c, Token) and c.type == "ITEM_LABEL"), None
+        )
         for entry in field_entries:
             if isinstance(entry, Token) and entry.type == "NEWLINE":
                 continue
@@ -1000,6 +1003,7 @@ class SynesisTransformer(Transformer):
             field_names=field_names,
             location=_source_location(self.file_path, meta),
             entries=entries,
+            label=label,
         )
 
     @v_args(tree=True)
