@@ -1,0 +1,14 @@
+# Changes to these files need the approval of the language decider.
+# Everything else: any core maintainer merges once CI passes.
+/.github/CODEOWNERS @debritto
+
+# Language: grammar and diagnostic codes
+/synesis/grammar/ @debritto
+/synesis/ast/results.py @debritto
+
+# Licence and CLA
+/.github/workflows/cla.yml @debritto
+/CLA.md @debritto
+/LICENSE @debritto
+/LICENSE.exception @debritto
+/NOTICE @debritto
