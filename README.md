@@ -486,3 +486,4 @@ Researcher · Software author · Knowledge engineer
 [GitHub](https://github.com/synesis-lang) · [ORCID](https://orcid.org/0000-0003-1431-3924) · [Lattes](https://lattes.cnpq.br/2334832147379385)
 
 *"True σύνεσις — the convergence of evidence fragments into an intelligible, auditable, and technically rigorous whole."*
+
